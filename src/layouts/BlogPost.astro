@@ -22,7 +22,6 @@ type Props = CollectionEntry<'blog'>['data'] & {
 	hub?: { sub: string; slug: string } | null;
 	comparison?: Comparison | null;
 	faq?: FaqItem[];
-	googleNoindex?: boolean;
 	noindex?: boolean;
 	ads?: boolean;   // AdSense 광고 스크립트 — 상품 글은 false, 소개(about) 페이지는 기본 true
 	canonicalPath?: string;
@@ -32,7 +31,7 @@ type Props = CollectionEntry<'blog'>['data'] & {
 	relatedCards?: { href: string; name: string; thumb?: string; score: number | null; price: number | null }[];
 };
 
-const { title, description: rawDescription, summary, pubDate, updatedDate, heroImage: heroImageRaw, gallery = [], category, relatedPosts = [], hub = null, comparison = null, faq = [], googleNoindex = false, noindex = false, ads = true, bodyImage,
+const { title, description: rawDescription, summary, pubDate, updatedDate, heroImage: heroImageRaw, gallery = [], category, relatedPosts = [], hub = null, comparison = null, faq = [], noindex = false, ads = true, bodyImage,
 	canonicalPath, guideLink = null, facts = null, sections = [], relatedCards = [], affiliateUrl, productStore, rating, reviewCount, priceCheckedAt, saleStatus, productId, productName, productPrice, headings = [] } = Astro.props;
 // 11/16: 설명에 남은 [HL] 표식 제거(검색 결과 설명란·JSON-LD·상단 한 줄 소개 공통)
 //   옛 글 설명은 본문 앞부분을 잘라 만든 것이라 "… 이런 경우에 맞다 - 일상 속에서 … - 부모"처럼 목록 중간에서 끊긴다 → 목록 앞에서 자른다.
@@ -119,7 +118,7 @@ const searchTitle = seoTitle({ title, productName });
 
 <html lang="ko">
 	<head>
-		<BaseHead title={searchTitle} description={metaDescription} type="article" imageUrl={imageUrl} canonicalPath={canonicalPath} publishedTime={pubDate} modifiedTime={updatedDate} googleNoindex={googleNoindex} noindex={noindex} ads={ads} />
+		<BaseHead title={searchTitle} description={metaDescription} type="article" imageUrl={imageUrl} canonicalPath={canonicalPath} publishedTime={pubDate} modifiedTime={updatedDate} noindex={noindex} ads={ads} />
 		<link rel="stylesheet" href="/r101.css?v=3" />
 		<SeoSchema
 			title={title}

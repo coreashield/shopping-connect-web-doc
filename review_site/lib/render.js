@@ -93,6 +93,7 @@ export function layout({ title, description, canonical, body, jsonld = [], noind
 <meta name="description" content="${esc(description)}">
 ${canonical ? `<link rel="canonical" href="${esc(canonical)}">` : ''}
 ${noindex ? '<meta name="robots" content="noindex,follow">' : '<meta name="robots" content="index,follow,max-image-preview:large">'}
+${canonical === `${SITE.origin}/` ? '' : '<meta name="googlebot" content="noindex,follow">' /* 12/4: 구글에는 홈만 보인다(자동 생성 3.7만 페이지 제외). 네이버·빙은 그대로 */}
 ${verify}
 <meta name="msvalidate.01" content="0B8330D49C48EBA9B38483BA506C108E">
 <meta property="og:type" content="website"><meta property="og:site_name" content="${SITE.name}">
