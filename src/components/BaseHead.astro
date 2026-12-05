@@ -5,6 +5,7 @@ import '../styles/global.css';
 import type { ImageMetadata } from 'astro';
 import FallbackImage from '../assets/blog-placeholder-1.jpg';
 import { SITE_TITLE } from '../consts';
+import { isGoogleCore } from '../lib/google-index';
 import { NAVER_SITE_VERIFICATION, GOOGLE_SITE_VERIFICATION, ADSENSE_CLIENT } from '../lib/site';
 import { Font } from 'astro:assets';
 
@@ -23,13 +24,12 @@ interface Props {
 	// 색인 제외(2026-09-10). 페이지네이션처럼 검색 가치가 없는데 노출만 먹는 URL에 쓴다.
 	//   follow 는 남겨 링크 신호는 개별 글로 계속 흐르게 한다.
 	noindex?: boolean;
-	googleNoindex?: boolean; // 구글에만 noindex (src/lib/google-index.ts) — 네이버 노출 유지
 	// AdSense 광고 스크립트(10/20). 자동 생성 상품 글·여행 상품 페이지는 false — 정책상 자체 콘텐츠가 적은 페이지에 광고 코드를 넣지 않는다.
 	//   google-adsense-account 메타(사이트 소유 확인)는 모든 페이지에 남긴다.
 	ads?: boolean;
 }
 
-const { title, description: rawDescription, image = FallbackImage, imageUrl, canonicalPath, type = 'website', publishedTime, modifiedTime, noindex = false, googleNoindex = false, ads = true } = Astro.props;
+const { title, description: rawDescription, image = FallbackImage, imageUrl, canonicalPath, type = 'website', publishedTime, modifiedTime, noindex = false, ads = true } = Astro.props;
 // 11/16: 강조 표시용 [HL]…[/HL] 표식이 설명에 남은 글 288개 — 네이버 검색 결과 설명란에 그대로 보였다.
 const description = String(rawDescription ?? '').replace(/\[\/?HL\]/g, '').replace(/\s+/g, ' ').trim();
 const canonicalURL = new URL(canonicalPath ?? Astro.url.pathname, Astro.site);
@@ -63,7 +63,7 @@ const ogImage = imageUrl ?? new URL(image.src, Astro.url).href;
 <!-- Canonical URL -->
 <link rel="canonical" href={canonicalURL} />
 {noindex && <meta name="robots" content="noindex, follow" />}
-{!noindex && googleNoindex && <meta name="googlebot" content="noindex, follow" />}
+{!noindex && !isGoogleCore(Astro.url.pathname) && <meta name="googlebot" content="noindex, follow" />}
 
 <!-- Primary Meta Tags -->
 <title>{title}</title>

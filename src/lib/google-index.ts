@@ -1,18 +1,18 @@
-// 구글 색인 대상 판정 (2026-09-29)
-//   Search Console 9/21 기준: 색인 57 / 발견됨-미색인 3,796 / 크롤링됨-미색인 711.
-//   옛 템플릿 글(판매 페이지 재서술·구어체)이 크롤 예산을 먹어 새 글까지 방문이 밀린다고 보고,
-//   구글에만 noindex(meta name="googlebot")를 걸어 크롤을 새 형식 글에 몰아준다.
-//   🔴 네이버(Yeti)는 googlebot 메타를 읽지 않는다 — 트래픽 대부분인 네이버 노출은 그대로다.
+// 구글 색인 대상 판정 (2026-12-04 개편)
+//   Search Console 11/30 기준: 색인 1(홈) / 미색인 44,178. 구글이 읽고도 색인하지 않은 1,263개는 자동 상품 글·목록이 대부분이다.
+//   9/29 규칙("새 형식 글은 색인")은 매일 발행분이 전부 통과해 본·서브 사이트맵이 9,172개까지 불어났다.
+//   → 구글에는 핵심 페이지만 보이고 나머지는 구글에만 noindex(meta name="googlebot")를 건다.
+//   🔴 네이버(Yeti)는 googlebot 메타를 읽지 않는다 — 네이버 노출은 그대로다.
 //
-// 구글 색인 유지 대상
-//   ① Search Console 에 이미 색인된 URL (src/data/google_indexed.json)
-//   ② 새 형식 글: 본문에 "(YYYY.M월 판매 페이지 기준)" 표기가 있는 글 — 9/28 서술체 발행분과 --refresh 로 다시 쓴 글
-//   글이 다시 쓰기로 새 형식이 되면 자동으로 ② 에 들어가 풀린다.
-import indexed from '../data/google_indexed.json';
+// 구글에 남기는 것: 홈·소개 같은 고정 페이지, /data/ 가격 데이터, /travel/, /guide/ 중 네이버에서 실제 클릭을 받은 가이드
+//   (src/data/google_core.json — scripts/build_google_core.mjs 로 갱신)
+import core from '../data/google_core.json';
 
-const INDEXED = new Set<string>(indexed.urls);
-const NEW_FORMAT = /판매 페이지 기준\)/;
+const GUIDES = new Set<string>(core.guides);
 
-export function isGoogleIndexable(url: string, body: string | undefined): boolean {
-	return INDEXED.has(url) || NEW_FORMAT.test(body ?? '');
+export function isGoogleCore(pathname: string): boolean {
+	const path = decodeURI(pathname).normalize('NFC');
+	const guide = path.match(/^\/guide\/([^/]+)/)?.[1];
+	if (guide) return GUIDES.has(guide);
+	return !/^\/(blog|category|topic)(\/|$)/.test(path);
 }
