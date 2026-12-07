@@ -3,6 +3,7 @@
 //   빌드 env: SITE_CATEGORY, SITE_URL, SITE_TITLE, SITE_DESCRIPTION, NAVER_SITE_VERIFICATION
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { topCategory } from './categories';
+import { cleanGuideData, guideCleanOn } from './guide-clean.mjs';
 
 // categories: 이 호스트의 대분류. SITE_CATEGORY env 는 이 값을 쉼표로 이은 문자열이다.
 // since(YYYY-MM-DD): 이 날짜 이후 쓴 글만 이 호스트로 간다. 그 전 글은 색인·노출을 지키려고 본체에 그대로 둔다(301 없음).
@@ -59,10 +60,15 @@ export function movedTo(category?: string, slug?: string): string | null {
 	return sub && slug ? `https://${sub.host}/blog/${slug}/` : null;
 }
 
-/** 가이드 페이지 — 호스트 필터 적용 */
+/** 가이드 페이지 — 호스트 필터 적용.
+ *  12/7 CON-07 (나): 정리 대상 사이트(guide-clean.mjs GUIDE_CLEAN_SITES)의 가이드는 프론트매터 글자(제목·설명·결론·추천·FAQ)의
+ *  지시문 문구를 정리한 사본을 돌려준다 — 가이드 페이지·JSON-LD·목록·RSS·llms.txt 가 모두 여기서 읽는다. 원본 md 는 그대로. */
 export async function getGuides(): Promise<CollectionEntry<'guides'>[]> {
 	const all = await getCollection('guides');
-	return all.filter((g) => belongsHere(g.data.category, g.data.pubDate)).sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+	return all
+		.filter((g) => belongsHere(g.data.category, g.data.pubDate))
+		.map((g) => (guideCleanOn(g.data.category, g.data.pubDate) ? { ...g, data: cleanGuideData(g.data) } : g))
+		.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
 }
 
 /** 여행 커넥트 패키지 — 본체 사이트에만 노출(서브도메인은 카테고리 전용이라 제외) */
