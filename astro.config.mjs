@@ -14,6 +14,8 @@ import remarkFitBox from './src/lib/remark-fit-box.mjs';
 import remarkCjkBold from './src/lib/remark-cjk-bold.mjs';
 import remarkDisclosure from './src/lib/remark-disclosure.mjs';
 import remarkImagePerf from './src/lib/remark-image-perf.mjs';
+import remarkGuideClean from './src/lib/remark-guide-clean.mjs';
+import { GUIDE_CLEAN_SITES } from './src/lib/guide-clean.mjs';
 
 // 사이트맵 <lastmod>용 URL→최종수정일 맵.
 // 글이 재발행·수정되는 사이트라 lastmod가 없으면 구글이 재크롤 우선순위를 못 정한다.
@@ -187,7 +189,9 @@ export default defineConfig({
 		// 판매 종료 글의 본문 구매 링크 제거 (src/lib/remark-discontinued.mjs)
 		// FAQ 섹션을 H2 + 질문별 H3 로 (src/lib/remark-faq.mjs)
 		// 본문 구매 링크에 rel=nofollow sponsored (src/lib/remark-buy-link-rel.mjs)
-		remarkPlugins: [remarkDisclosure, remarkImagePerf, remarkDiscontinued, remarkFaq, remarkBuyLinkRel, remarkAltLink, remarkFitBox, remarkCjkBold],
+		// 가이드 지시문 문구("재료에는…", "features", "A1 보충.", 상품 번호) 정리 (src/lib/remark-guide-clean.mjs, CON-07 (나) 12/7)
+		//   사이트 목록을 옵션으로 넘긴다 — 목록이 바뀌면 설정 해시가 바뀌어 .astro 콘텐츠 캐시가 비워진다(되돌리기 즉시 반영).
+		remarkPlugins: [remarkDisclosure, remarkImagePerf, remarkDiscontinued, remarkFaq, remarkBuyLinkRel, remarkAltLink, remarkFitBox, remarkCjkBold, [remarkGuideClean, { sites: GUIDE_CLEAN_SITES }]],
 	},
 	integrations: [
 		mdx(),
