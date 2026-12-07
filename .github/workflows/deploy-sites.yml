@@ -31,7 +31,8 @@ env:
 jobs:
   build-deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 30→45 (12/7 OPS-01, PM B 결재): 본사이트 빌드가 30분 한도에 걸려 7일 4회 취소(12/1·5·6·7), 05:15·15:15 회차 26→29분.
+    timeout-minutes: 45
     # 수동 실행이면 inputs.sites 에 포함된 호스트만(아래 첫 단계에서 판정), push 면 전부.
     strategy:
       fail-fast: false
