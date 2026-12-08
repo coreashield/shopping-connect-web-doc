@@ -12,6 +12,7 @@ import { firstBodyImage, postThumb } from '../../lib/snippet';
 import { factsOf } from '../../lib/facts';
 import { isSoftDead } from '../../lib/soft-dead';
 import { isPruned, listed } from '../../lib/pruned';
+import { isCompareTop } from '../../lib/compare-top';
 
 export async function getStaticPaths() {
 	const posts = await getPosts();
@@ -88,6 +89,6 @@ const relatedCards = relatedPosts.slice(0, 5).map((p) => ({ href: `/blog/${p.id}
 const softDead = isSoftDead(post.id, (post.data as any).saleStatus, post.data.category, !!pid && [post, ...all].filter((p) => pidOf(p) === pid).length > 1);
 ---
 
-<BlogPost {...post.data} facts={factsOf(pid)} sections={sections} relatedCards={relatedCards} bodyImage={firstBodyImage(post.body)} guideLink={guideLink} relatedPosts={relatedPosts} hub={hub} comparison={comparison} faq={faq} googleNoindex={googleNoindex} noindex={softDead || isPruned(post.id)} ads={false} headings={headings} canonicalPath={canonicalPath}>
+<BlogPost {...post.data} facts={factsOf(pid)} sections={sections} relatedCards={relatedCards} bodyImage={firstBodyImage(post.body)} guideLink={guideLink} relatedPosts={relatedPosts} hub={hub} comparison={comparison} compareTop={isCompareTop(post.id)} faq={faq} googleNoindex={googleNoindex} noindex={softDead || isPruned(post.id)} ads={false} headings={headings} canonicalPath={canonicalPath}>
 	<Content />
 </BlogPost>

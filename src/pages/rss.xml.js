@@ -1,5 +1,6 @@
 import { getGuides, getPosts } from '../lib/site';
 import { listed } from '../lib/pruned';
+import { isSoftDead } from '../lib/soft-dead';
 import rss from '@astrojs/rss';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 
@@ -11,7 +12,13 @@ const REFRESHED_ITEMS = 30;
 
 export async function GET(context) {
 	const byPub = (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf();
-	const posts = listed(await getPosts());
+	// 12/7 INC-01 ⓓ(INCA-01 에 묶음): 판매 종료 noindex 글(soft-dead)도 RSS 에서 뺀다 — 정리 글만 빼고 있어 noindex 글이 실렸다.
+	//   글 페이지([...slug].astro)와 같은 규칙: 같은 productId 글이 여럿이면 soft-dead 아님. 목록(listed)은 건드리지 않는다
+	const all = await getPosts();
+	const pidOf = (p) => p.data.productId ?? p.id.match(/-(\d{6,})-\d{8}$/)?.[1];
+	const pidCount = new Map();
+	for (const p of all) { const k = pidOf(p); if (k) pidCount.set(k, (pidCount.get(k) || 0) + 1); }
+	const posts = listed(all).filter((p) => !isSoftDead(p.id, p.data.saleStatus, p.data.category, (pidCount.get(pidOf(p)) || 0) > 1));
 	const entries = [...posts.map((p) => ({ data: p.data, link: `/blog/${p.id}/` })), ...(await getGuides()).map((g) => ({ data: g.data, link: `/guide/${g.id}/` }))].sort(byPub);
 	const fresh = entries.slice(0, NEW_ITEMS);
 	const refreshed = entries.slice(NEW_ITEMS).filter((e) => e.data.updatedDate)

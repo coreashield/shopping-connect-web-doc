@@ -14,6 +14,7 @@ import type { Comparison } from '../lib/compare';
 import type { FaqItem } from '../lib/faq';
 import { seoTitle, isLogoImage, isProductPhoto } from '../lib/snippet';
 import PricePosition from '../components/PricePosition.astro';
+import CompareTable from '../components/CompareTable.astro';
 import { type Facts, trustOf, riskOf, reasonsOf, verdictLine, splitWho } from '../lib/facts';
 
 type Props = CollectionEntry<'blog'>['data'] & {
@@ -21,6 +22,7 @@ type Props = CollectionEntry<'blog'>['data'] & {
 	relatedPosts?: CollectionEntry<'blog'>[];
 	hub?: { sub: string; slug: string } | null;
 	comparison?: Comparison | null;
+	compareTop?: boolean;   // 12/7 INCA-01: true 면 비교표를 요약 카드 바로 아래로(시험군 글만, src/lib/compare-top.ts)
 	faq?: FaqItem[];
 	googleNoindex?: boolean;
 	noindex?: boolean;
@@ -32,7 +34,7 @@ type Props = CollectionEntry<'blog'>['data'] & {
 	relatedCards?: { href: string; name: string; thumb?: string; score: number | null; price: number | null }[];
 };
 
-const { title, description: rawDescription, summary, pubDate, updatedDate, heroImage: heroImageRaw, gallery = [], category, relatedPosts = [], hub = null, comparison = null, faq = [], googleNoindex = false, noindex = false, ads = true, bodyImage,
+const { title, description: rawDescription, summary, pubDate, updatedDate, heroImage: heroImageRaw, gallery = [], category, relatedPosts = [], hub = null, comparison = null, compareTop = false, faq = [], googleNoindex = false, noindex = false, ads = true, bodyImage,
 	canonicalPath, guideLink = null, facts = null, sections = [], relatedCards = [], affiliateUrl, productStore, rating, reviewCount, priceCheckedAt, saleStatus, productId, productName, productPrice, headings = [] } = Astro.props;
 // 11/16: 설명에 남은 [HL] 표식 제거(검색 결과 설명란·JSON-LD·상단 한 줄 소개 공통)
 //   옛 글 설명은 본문 앞부분을 잘라 만든 것이라 "… 이런 경우에 맞다 - 일상 속에서 … - 부모"처럼 목록 중간에서 끊긴다 → 목록 앞에서 자른다.
@@ -322,20 +324,7 @@ const searchTitle = seoTitle({ title, productName });
 				color: rgb(var(--gray));
 			}
 			/* GEO: 정의문+숫자 요약 문단. 페이지 첫 30% 안에 인용 가능한 자기완결 답을 둔다 */
-			.compare { margin: 2.2em 0 1em; }
-			.compare h2 { margin-bottom: 0.3em; }
-			.compare-note { margin: 0 0 0.8em; font-size: 0.85rem; color: rgb(var(--gray)); }
-			.compare-wrap { overflow-x: auto; position: relative; }   /* sr-only 칸 제목이 표 밖으로 새어 모바일 가로 스크롤 생기던 것 */
-			.compare table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-			.compare th, .compare td { padding: 0.55em 0.5em; border-bottom: 1px solid rgb(var(--gray-light)); text-align: left; vertical-align: top; }
-			.compare th { font-size: 0.8rem; color: rgb(var(--gray)); font-weight: 600; white-space: nowrap; }
-			.compare td.num { text-align: right; white-space: nowrap; }
-			.compare tr.current td { background: var(--accent-soft); font-weight: 600; }
-			/* 11/8: 모바일에서 표를 옆으로 밀어도 상품명 칸 고정 (choicemon·rentre 방식, 가이드 글은 이미 적용) */
-			.compare .stick { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 rgb(var(--gray-light)); min-width: 8em; }
-			.compare tr.current td.stick { background: var(--accent-soft); }
-			.compare td a { color: rgb(var(--gray-dark)); }
-			.compare td a.alt-buy { display: inline-block; padding: 0.3em 0.6em; border-radius: 6px; background: var(--accent-soft); color: var(--accent-dark); font-weight: 700; text-decoration: none; white-space: nowrap; font-size: 0.82rem; }
+			/* 12/7 INCA-01: 같은 분류 가격 비교표(.compare) 스타일은 components/CompareTable.astro 로 옮겼다 */
 			.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 			.sold-out { margin: 0 0 1.4em; padding: 0.8em 1em; border: 1px dashed rgb(var(--gray)); border-radius: 10px; font-size: 0.95rem; }
 			.toc {
@@ -523,6 +512,8 @@ const searchTitle = seoTitle({ title, productName });
 								<ul>{toc.map((h: any) => <li class={h.depth === 3 ? 'toc-sub' : ''}><a href={`#${h.slug}`}>{h.text}</a></li>)}</ul>
 							</nav>
 						)}
+						{/* 12/7 INC-01 조치1(INCA-01): 시험군 글만 비교표를 요약 카드 바로 아래(본문 위)로. 판정 1/9 중간·2/8 최종, 되돌리기 = src/data/inc01_compare_top.json 의 test 비우기 */}
+						{comparison && compareTop && <CompareTable comparison={comparison} posHref={posHref} />}
 						<slot />
 						{affiliateUrl && !discontinued && (
 							<div class="buy-cta buy-cta-bottom" id="buy-bottom">
@@ -533,34 +524,7 @@ const searchTitle = seoTitle({ title, productName });
 							</div>
 						)}
 						{/* 10/26: 다른 상품 가격 비교표는 본문·구매 버튼 다음 — 본문보다 먼저 "가격 보기" 5개가 나와 독자가 이 상품을 읽기 전에 다른 상품으로 빠졌다 */}
-						{comparison && (
-							<section class="compare" aria-labelledby="compare-title">
-								<h2 id="compare-title">{comparison.label} 가격 비교</h2>
-								<p class="compare-note">
-									쇼핑로그가 정리한 {comparison.label} 상품 {comparison.groupSize}개 중 이 상품과 가격대가 가까운 상품입니다.
-									가격은 기준일의 판매가이며 현재 가격은 판매처에서 확인하세요.
-								</p>
-								<div class="compare-wrap">
-									<table>
-										<thead>
-											<tr><th scope="col" class="stick">상품</th><th scope="col">판매처</th><th scope="col">판매가</th><th scope="col">평점</th><th scope="col">가격 기준일</th><th scope="col"><span class="sr-only">구매</span></th></tr>
-										</thead>
-										<tbody>
-											{comparison.rows.map((r) => (
-												<tr class={r.current ? 'current' : ''}>
-													<td class="stick">{r.current ? <>{r.name} <small>(이 글)</small></> : <a href={`/blog/${r.id}/`}>{r.name}</a>}</td>
-													<td>{r.store ?? '-'}</td>
-													<td class="num">{fmtWon(r.price)}</td>
-													<td class="num">{r.rating ? r.rating.toFixed(1) : '-'}</td>
-													<td class="num">{r.checkedAt ?? '-'}</td>
-													<td class="num">{r.buyHref ? <a class="alt-buy" href={posHref(r.buyHref, "table")} target="_blank" rel="nofollow sponsored noopener">가격 보기</a> : null}</td>
-												</tr>
-											))}
-										</tbody>
-									</table>
-								</div>
-							</section>
-						)}
+						{comparison && !compareTop && <CompareTable comparison={comparison} posHref={posHref} />}
 						{relatedPosts.length > 0 && (
 							<aside class="related">
 								<h2>함께 보면 좋은 글</h2>
