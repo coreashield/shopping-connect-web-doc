@@ -47,10 +47,9 @@ export function verdictLine(score) {
 
 // ── 11/8 전환 A/B (콘티 승인 11/8, 판정 11/22경) ────────────────────────────
 // 상품 번호로 고정 배정 → 엣지 캐시와 충돌 없음, 클릭(web_doc_clicks.product_id·slug)만으로 사후 집계 가능.
-//   비교표 위치: 끝자리 홀수 = 첫 화면 아래(top) / 짝수 = 결론 아래(bottom)
+//   비교표 위치 A/B 는 11/17 판정으로 종료 → 결론 아래 한 곳 고정(CON-05, 12/7 PM 결재, functions/p/[id].js)
 //   버튼 문구:   끝에서 둘째 자리 0~4 = A(지금 문구) / 5~9 = B("오늘 할인가 확인하기 →") — 두 축이 섞이지 않게 다른 자리
 //   "최저가"는 쓰지 않는다(실제 최저가 비교가 아님 → 과장 표시 소지, 대표 결정 11/8).
-export const cmpVariant = (id) => (Number(String(id).slice(-1)) % 2 === 1 ? 'top' : 'bottom');
 export const textVariant = (id) => (Number(String(id).slice(-2, -1)) >= 5 ? 'b' : 'a');
 export function buyLabel(id, discount, short = false) {
   if (textVariant(id) === 'a') return short ? '가격 확인하기' : '네이버에서 현재 가격 확인하기';
