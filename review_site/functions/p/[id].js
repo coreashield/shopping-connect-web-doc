@@ -3,7 +3,7 @@
 //   → 가격·배송 체크/스토어 정보 → 리뷰 기반 구매 판단(카드 묶음) + 옆(다른 후기 제품·제품 상세 정보)
 //   리뷰 원문·사진(review101 "스토어 구매자 리뷰")은 수집하지 않으므로 없다.
 import { getPage, cached } from '../../lib/db.js';
-import { layout, esc, won, fmtN, img, stars, scoreRing, breadcrumbLd, notFound, html, SITE, catHref, trustOf, riskOf, reasonsOf, verdictLine, cmpVariant, buyLabel, wonShort, cntShort } from '../../lib/render.js';
+import { layout, esc, won, fmtN, img, stars, scoreRing, breadcrumbLd, notFound, html, SITE, catHref, trustOf, riskOf, reasonsOf, verdictLine, buyLabel, wonShort, cntShort } from '../../lib/render.js';
 
 const PART_LABEL = { rating: ['평점', 40], reviews: ['리뷰 수', 25], price: ['같은 분류 가격', 20], attrs: ['리뷰 항목 만족', 15] };
 
@@ -116,7 +116,7 @@ function render(row, env) {
   const specSide = d.spec.length ? `<section class="kcard side-list"><h2 class="kh">제품 상세 정보</h2><dl class="kv kv-sm">${d.spec.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>` : '';
 
   // 11/8 한눈에 비교 — 이 상품 + 같은 분류 대안 3개. 상품명 칸 고정, 행마다 구매 버튼(pos=cmp / cmp_alt).
-  //   위치 A/B: cmpVariant(id) top = 첫 화면 아래, bottom = 결론 카드 묶음 아래.
+  //   위치: 11/17 판정(비교표 클릭 8일 1건)으로 A/B 종료, 결론 카드 묶음 아래 한 곳 고정(CON-05, PM 결재 12/7).
   const altRows = (d.alts || []).slice(0, 3);
   const cmpRow = (p, me) => `<tr${me ? ' class="me"' : ''}>
       <th scope="row" class="stick">${me ? `<span class="cmp-me">이 상품</span>` : `<a href="/p/${esc(p.id)}/">${esc(p.name)}</a>`}</th>
@@ -129,18 +129,16 @@ function render(row, env) {
   </table></div>
   <p class="fine">점수는 평점·리뷰 수·같은 분류 가격·리뷰 항목 응답으로 계산 · 가격 기준일 ${esc(d.checkedAt)} · 확인 버튼은 제휴 링크</p>
 </section>` : '';
-  const cmpTop = cmpVariant(id) === 'top';
 
   const body = `
 <div class="detail-bar"><h2>상품 및 리뷰 분석 상세</h2><a class="btn btn-light btn-sm" href="${catHref(d.cats)}">← 목록으로</a></div>
 <p class="disc-line">* 이 페이지의 구매 버튼은 네이버 쇼핑 커넥트 제휴 링크이며, 구매 시 일정액의 수수료를 받습니다.</p>
 ${hero}
-${cmpTop ? compare : ''}
 ${decision}
 ${fitGrid}
 ${checkGrid}
 <div class="detail-cols">
-  <div>${judge}${cmpTop ? '' : compare}</div>
+  <div>${judge}${compare}</div>
   <aside class="detail-side">${others}${specSide}</aside>
 </div>
 <p class="back"><a class="btn btn-light" href="${catHref(d.cats)}">← 목록으로 돌아가기</a></p>
