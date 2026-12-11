@@ -23,13 +23,14 @@ const { page } = Astro.props;
 //   제목이 사이트명뿐이라 검색결과에서 무엇을 주는 페이지인지 안 보였고 H1 도 없었다.
 //   ① 1페이지는 개수·정렬·내용을 제목과 설명에 명시한다.
 //   ② 2페이지 이후는 검색 가치가 없으므로 noindex(follow 유지)로 노출에서 뺀다.
+// 12/12 REV-01: 제목·설명의 글 수·연월·가격대처럼 빌드마다 바뀌는 숫자를 뺐다 — 발행할 때마다 제목이 바뀌었다(네이버 가이드: 제목을 자주 바꾸면 불이익). 화면 본문의 개수 표시는 그대로.
 const total = page.total;
 const isFirst = page.currentPage === 1;
 const pageTitle = isFirst
-	? `상품 추천 글 ${total.toLocaleString('ko-KR')}개 최신순 — 가격·후기 비교 | ${SITE_TITLE}`
+	? `상품 추천 글 최신순 — 가격·후기 비교 | ${SITE_TITLE}`
 	: `${SITE_TITLE} 전체 글 ${page.currentPage}페이지`;
 const pageDesc = isFirst
-	? `${SITE_TITLE}가 정리한 상품 추천 글 ${total.toLocaleString('ko-KR')}개를 최신순으로 모았습니다. 각 글에 판매처 가격과 후기 수, 주요 스펙, 추천 대상이 들어 있습니다. 카테고리와 가격 비교 허브로도 찾아보세요.`
+	? `${SITE_TITLE}가 정리한 상품 추천 글을 최신순으로 모았습니다. 각 글에 판매처 가격과 후기 수, 주요 스펙, 추천 대상이 들어 있습니다. 카테고리와 가격 비교 허브로도 찾아보세요.`
 	: `${SITE_DESCRIPTION} (${page.currentPage}/${page.lastPage} 페이지)`;
 ---
 

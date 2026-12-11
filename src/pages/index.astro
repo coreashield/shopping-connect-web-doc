@@ -65,8 +65,9 @@ const lead = CURRENT_SUB ? descParts[0] : '살까 말까 고민될 때, 가격�
 
 // 2026-09-10: 홈 제목이 사이트명 한 단어(4자)뿐이라 검색결과에서 무엇을 주는 곳인지 안 보였다.
 //   브랜드어("쇼핑로그")는 CTR 4.8%로 잘 눌리므로 브랜드는 앞에 두고, 뒤에 실제 제공 가치를 붙인다.
-const homeTitle = `${SITE_TITLE} — 상품 추천 ${shown.length.toLocaleString('ko-KR')}개 가격·후기 비교`;
-const homeDesc = `${SITE_TITLE}는 네이버 스마트스토어 상품을 가격과 후기, 스펙 기준으로 비교해 정리합니다. 글 ${shown.length.toLocaleString('ko-KR')}개와 주제별 가격 비교 허브 ${topicHubs(posts, 15).length}개를 운영하며, 가격은 확인 시점을 함께 적습니다.`;
+//   12/12 REV-01: 제목·설명의 글 수·연월·가격대처럼 빌드마다 바뀌는 숫자를 뺐다 — 발행할 때마다 제목이 바뀌었다(네이버 가이드: 제목을 자주 바꾸면 불이익). 화면 본문의 개수 표시는 그대로.
+const homeTitle = `${SITE_TITLE} — 상품 추천 가격·후기 비교`;
+const homeDesc = `${SITE_TITLE}는 네이버 스마트스토어 상품을 가격과 후기, 스펙 기준으로 비교해 정리합니다. 상품 추천 글과 주제별 가격 비교 허브를 운영하며, 가격은 확인 시점을 함께 적습니다.`;
 ---
 
 <!doctype html>

@@ -6,6 +6,7 @@ import { isGoogleIndexable } from '../lib/google-index';
 import { comparePrimary, pidOf } from '../lib/canonical';
 import { SITE_URL } from '../consts';
 import { SITE_CATEGORY } from '../lib/site';
+import { contentModified } from '../lib/modified';
 import market from '../data/market_reports.json';
 
 // /sitemap-google.xml — 구글 Search Console 전용 사이트맵 (2026-09-29)
@@ -49,7 +50,7 @@ export const GET: APIRoute = async () => {
 	}
 	for (const p of primary.values()) {
 		const url = new URL(`/blog/${p.id}/`, SITE_URL).href;
-		if (!isPruned(p.id) && isGoogleIndexable(url, p.body)) entries.push({ loc: url, lastmod: day(p.data.updatedDate ?? p.data.pubDate) });
+		if (!isPruned(p.id) && isGoogleIndexable(url, p.body)) entries.push({ loc: url, lastmod: day(contentModified(p.data) ?? p.data.pubDate) });   // 12/12 REV-01: 본문을 다시 쓴 날 또는 발행일(가격 확인만으로는 안 움직인다)
 	}
 
 	const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
