@@ -53,27 +53,31 @@ function buildLastmodMap() {
 		if (!cur || iso > cur) newest.set(url, iso);
 	};
 	const topicCount = new Map(); // "대>중" → 글 수 (허브는 15건 이상만 생성됨)
+	const toIso = (day) => new Date(`${day}T00:00:00Z`).toISOString();
 
 	for (const file of files) {
 		const head = fs.readFileSync(path.join(dir, file), 'utf8').slice(0, 2000);
 		const pick = (key) => head.match(new RegExp(`^${key}:\\s*"?([0-9]{4}-[0-9]{2}-[0-9]{2})`, 'm'))?.[1];
-		const date = pick('updatedDate') || pick('pubDate');
-		if (!date) continue;
-		const firstPub = pick('pubDate') || date;
-		const iso = new Date(`${date}T00:00:00Z`).toISOString();
+		// 12/12 REV-01: lastmod = 본문을 다시 쓴 날(contentRefreshedAt) 또는 발행일. updatedDate 는 쓰지 않는다
+		//   — 가격 확인일·평점 같은 머리말만 바뀌어도 움직여 7월 글이 12월 수정으로 나갔다(src/lib/modified.ts 와 같은 규칙, 바꾸면 둘 다).
+		const firstPub = pick('pubDate');
+		if (!firstPub) continue;
+		const refreshed = pick('contentRefreshedAt');
+		const iso = toIso(refreshed && refreshed > firstPub ? refreshed : firstPub);
+		const pubIso = toIso(firstPub);
 		const slug = file.replace(/\.mdx?$/, '');
 		map.set(`${B}/blog/${slug}/`, iso);
-
-		// 글이 추가·수정되면 이 글이 실리는 집계 페이지도 함께 바뀐다 → 같은 날짜를 물려준다.
-		bump(`${B}/`, iso);
-		bump(`${B}/blog/`, iso);
-		bump(`${B}/category/`, iso);
 
 		const category = head.match(/^category:\s*"?([^"\n]+)"?/m)?.[1]?.trim();
 		const top = topCategoryOf(category);
 		// 호스트 필터: 서브 빌드는 해당 카테고리만, 본체는 분리 카테고리 제외
 		if (!belongsToBuild(top, firstPub)) continue;
-		bump(`${B}/category/${top ? CATEGORY_SLUGS[top] : ETC_SLUG}/`, iso);
+		// 집계 페이지(홈·목록·분류·허브)는 "새 글이 실린 날"만 물려받는다 — 옛 글 수정으로는 목록이 바뀌지 않는다.
+		//   12/12 REV-01: 호스트 필터 뒤로 옮겼다(다른 호스트 글이 이 호스트 홈·목록 날짜를 움직이지 않게).
+		bump(`${B}/`, pubIso);
+		bump(`${B}/blog/`, pubIso);
+		bump(`${B}/category/`, pubIso);
+		bump(`${B}/category/${top ? CATEGORY_SLUGS[top] : ETC_SLUG}/`, pubIso);
 
 		// categories.ts의 topicHubs는 대분류가 미등록이어도 허브를 만든다(etc로 폴백).
 		//   예: '도서>만화>…' → etc-만화. 여기서도 동일하게 처리해야 슬러그가 일치한다.
@@ -81,8 +85,26 @@ function buildLastmodMap() {
 		if (parts.length >= 2) {
 			const key = `${parts[0]}>${parts[1]}`;
 			topicCount.set(key, (topicCount.get(key) ?? 0) + 1);
-			bump(`${B}/topic/${CATEGORY_SLUGS[parts[0]] ?? ETC_SLUG}-${topicSlugify(parts[1])}/`, iso);
+			bump(`${B}/topic/${CATEGORY_SLUGS[parts[0]] ?? ETC_SLUG}-${topicSlugify(parts[1])}/`, pubIso);
 		}
+	}
+	// 12/12 REV-01: 가이드에도 lastmod(발행일 — 가이드는 수정일 필드를 쓰지 않는다). 그동안 가이드·가이드 목록은 lastmod 가 없었다.
+	//   새 가이드는 /guide/ 목록·홈(가이드 8개)·대분류 페이지(맨 위 가이드 묶음)에 실리므로 그 날짜도 물려준다.
+	const guideDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'src/content/guides');
+	let guideFiles = [];
+	try { guideFiles = fs.readdirSync(guideDir).filter((f) => f.endsWith('.md') || f.endsWith('.mdx')); } catch { /* 가이드가 없으면 건너뛴다 */ }
+	for (const file of guideFiles) {
+		const head = fs.readFileSync(path.join(guideDir, file), 'utf8').slice(0, 2000);
+		const pub = head.match(/^pubDate:\s*"?([0-9]{4}-[0-9]{2}-[0-9]{2})/m)?.[1];
+		if (!pub) continue;
+		const top = topCategoryOf(head.match(/^category:\s*"?([^"\n]+)"?/m)?.[1]?.trim());
+		if (!belongsToBuild(top, pub)) continue;
+		const pubIso = toIso(pub);
+		// 가이드 주소(id)는 콘텐츠 로더가 파일명을 소문자로 바꾼 값이다(예: …-TV-… → …-tv-…)
+		map.set(`${B}/guide/${file.replace(/\.mdx?$/, '').toLowerCase()}/`, pubIso);
+		bump(`${B}/guide/`, pubIso);
+		bump(`${B}/`, pubIso);
+		bump(`${B}/category/${top ? CATEGORY_SLUGS[top] : ETC_SLUG}/`, pubIso);
 	}
 	// 15건 미만 토픽은 허브가 만들어지지 않으므로 사이트맵에도 없다 — 남겨둬도 매칭되지 않을 뿐이다.
 	for (const [url, iso] of newest) map.set(url, iso);

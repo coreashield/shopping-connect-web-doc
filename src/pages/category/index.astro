@@ -11,8 +11,9 @@ const posts = await getPosts();
 const cats = categoryList(listed(posts));   // 10/20: 표시 개수는 목록에 보이는 글 기준
 const hubs = topicHubs(posts, 15);
 // 2026-09-10: 제목이 "카테고리" 한 단어라 검색결과에서 정보량이 없었다. 개수와 구성 카테고리를 적는다.
-const title = `카테고리 ${cats.length}개 · 가격 비교 허브 ${hubs.length}개 | ${SITE_TITLE}`;
-const description = `${SITE_TITLE}의 상품 추천 글을 카테고리 ${cats.length}개와 주제별 가격 비교 허브 ${hubs.length}개로 나눠 정리했습니다. ${cats.slice(0, 4).map((c: any) => c.name).join(', ')} 등에서 가격과 후기를 비교해 보세요.`;
+// 12/12 REV-01: 제목·설명의 글 수·연월·가격대처럼 빌드마다 바뀌는 숫자를 뺐다 — 발행할 때마다 제목이 바뀌었다(네이버 가이드: 제목을 자주 바꾸면 불이익). 화면 본문의 개수 표시는 그대로.
+const title = `카테고리별 상품 추천 · 가격 비교 허브 | ${SITE_TITLE}`;
+const description = `${SITE_TITLE}의 상품 추천 글을 카테고리와 주제별 가격 비교 허브로 나눠 정리했습니다. ${cats.slice(0, 4).map((c: any) => c.name).join(', ')} 등에서 가격과 후기를 비교해 보세요.`;
 ---
 
 <!doctype html>

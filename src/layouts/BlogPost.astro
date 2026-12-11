@@ -16,6 +16,7 @@ import { seoTitle, isLogoImage, isProductPhoto } from '../lib/snippet';
 import PricePosition from '../components/PricePosition.astro';
 import CompareTable from '../components/CompareTable.astro';
 import { type Facts, trustOf, riskOf, reasonsOf, verdictLine, splitWho } from '../lib/facts';
+import { contentModified } from '../lib/modified';
 
 type Props = CollectionEntry<'blog'>['data'] & {
 	bodyImage?: string;   // 본문 첫 상품 사진(로고 제외) — 대표 이미지가 판매처 로고일 때 대신 쓴다
@@ -35,7 +36,10 @@ type Props = CollectionEntry<'blog'>['data'] & {
 };
 
 const { title, description: rawDescription, summary, pubDate, updatedDate, heroImage: heroImageRaw, gallery = [], category, relatedPosts = [], hub = null, comparison = null, compareTop = false, faq = [], googleNoindex = false, noindex = false, ads = true, bodyImage,
-	canonicalPath, guideLink = null, facts = null, sections = [], relatedCards = [], affiliateUrl, productStore, rating, reviewCount, priceCheckedAt, saleStatus, productId, productName, productPrice, headings = [] } = Astro.props;
+	canonicalPath, guideLink = null, facts = null, sections = [], relatedCards = [], affiliateUrl, productStore, rating, reviewCount, priceCheckedAt, contentRefreshedAt, saleStatus, productId, productName, productPrice, headings = [] } = Astro.props;
+// 12/12 REV-01: 수정일(검색엔진 메타·JSON-LD·화면 "수정")은 본문을 다시 쓴 날만 — 가격 확인일·평점만 바뀐 updatedDate 는 쓰지 않는다(src/lib/modified.ts).
+//   소개(about)처럼 상품 글이 아닌 페이지는 직접 적어 준 updatedDate 를 그대로 쓴다. 가격 기준일·요약 문단의 updatedDate 사용은 그대로.
+const modifiedDate = contentModified({ pubDate, contentRefreshedAt }) ?? ((productName || affiliateUrl) ? undefined : updatedDate);
 // 11/16: 설명에 남은 [HL] 표식 제거(검색 결과 설명란·JSON-LD·상단 한 줄 소개 공통)
 //   옛 글 설명은 본문 앞부분을 잘라 만든 것이라 "… 이런 경우에 맞다 - 일상 속에서 … - 부모"처럼 목록 중간에서 끊긴다 → 목록 앞에서 자른다.
 const description = String(rawDescription ?? '').replace(/\[\/?HL\]/g, '').replace(/\s+/g, ' ').replace(/\s*이런 (경우|분)에(게)? (맞다|맞습니다|추천)\s*[-:·].*$/, '').trim();
@@ -77,6 +81,13 @@ const productLd = {
 	} } : {}),
 };
 const catSlug = categorySlug(category);
+// 12/12 REV-01: 경로 표시 = 홈 › 대분류 › 중분류 허브(있으면) › 세부 가이드(있으면). 전에는 링크가 대분류 하나뿐이라
+//   허브·가이드가 상품 글 맨 위에서 받는 링크가 없었다. 구조화 데이터(BreadcrumbList)에도 같은 목록을 넘긴다.
+//   허브는 글 15개 이상인 분류만(hub prop 이 이미 걸러 준다), 가이드는 같은 세부 분류 비교 가이드(guideLink).
+const trail = [
+	...(hub ? [{ name: hub.sub, href: `/topic/${hub.slug}/` }] : []),
+	...(guideLink ? [{ name: `${guideLink.query} 비교`, href: guideLink.href }] : []),
+];
 // 구매 링크를 자체 도메인 /go/ 리다이렉트로 감싸 클릭을 귀속 측정(자율 성장 엔진 E1).
 //   productId 없으면(구버전 글) 어필리에이트 링크 직접 사용(무손상).
 const buyHref = (affiliateUrl && productId)
@@ -121,17 +132,18 @@ const searchTitle = seoTitle({ title, productName });
 
 <html lang="ko">
 	<head>
-		<BaseHead title={searchTitle} description={metaDescription} type="article" imageUrl={imageUrl} canonicalPath={canonicalPath} publishedTime={pubDate} modifiedTime={updatedDate} googleNoindex={googleNoindex} noindex={noindex} ads={ads} />
+		<BaseHead title={searchTitle} description={metaDescription} type="article" imageUrl={imageUrl} canonicalPath={canonicalPath} publishedTime={pubDate} modifiedTime={modifiedDate} googleNoindex={googleNoindex} noindex={noindex} ads={ads} />
 		<link rel="stylesheet" href="/r101.css?v=3" />
 		<SeoSchema
 			title={title}
 			description={description}
 			summary={answer}
 			pubDate={pubDate}
-			updatedDate={updatedDate}
+			updatedDate={modifiedDate}
 			catName={catName}
 			catSlug={catSlug}
 			imageUrl={imageUrl}
+			trail={trail}
 		/>
 		<style>
 			main {
@@ -351,7 +363,8 @@ const searchTitle = seoTitle({ title, productName });
 				<a href="/">홈</a>
 				<span class="dot">›</span>
 				<a href={`/category/${catSlug}/`}>{catName}</a>
-				{isProduct && leafCat && leafCat !== catName && <><span class="dot">›</span><span>{leafCat}</span></>}
+				{trail.map((t) => <><span class="dot">›</span><a href={t.href}>{t.name}</a></>)}
+				{isProduct && !guideLink && leafCat && leafCat !== catName && leafCat !== hub?.sub && <><span class="dot">›</span><span>{leafCat}</span></>}
 			</nav>
 			{isProduct && (
 				<div class="r1">
@@ -412,7 +425,7 @@ const searchTitle = seoTitle({ title, productName });
 							) : discontinued ? (
 								<p class="r1-fine">이 상품은 판매처 페이지가 삭제되어 현재 구매할 수 없습니다. {guideLink ? "아래 비교 가이드나" : "아래"} "함께 보면 좋은 글"에서 같은 주제의 다른 상품을 확인하세요.</p>
 							) : null}
-							<p class="r1-byline">글 · <a rel="author" href="/about/">{AUTHOR_DISPLAY_NAME}</a> · <FormattedDate date={pubDate} />{updatedDate && <> · 수정 <FormattedDate date={updatedDate} /></>} · <a href="/about/">작성 기준</a></p>
+							<p class="r1-byline">글 · <a rel="author" href="/about/">{AUTHOR_DISPLAY_NAME}</a> · <FormattedDate date={pubDate} />{modifiedDate && <> · 수정 <FormattedDate date={modifiedDate} /></>} · <a href="/about/">작성 기준</a></p>
 						</div>
 					</section>
 					{facts && (
