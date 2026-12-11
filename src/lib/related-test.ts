@@ -5,6 +5,9 @@
 //     옛 글 4칸 = 발행일이 RELATED_OLD_BEFORE 이전인 글 중 같은 세부 분류 → 같은 2단계 분류 → 같은 대분류 순,
 //     같은 단계 안에서는 (이 글 id + 후보 id) 해시 순. 해시와 기준일이 고정이라 빌드마다 같은 글을 가리킨다.
 //     같은 상품 글이 여럿이면 대표 글(canonical)만 후보.
+//     판매 종료 글(saleStatus: discontinued — 비교표 compare.ts·목록 썸네일 snippet.ts 와 같은 기준)은 후보에서 뺀다(12/12 재작업, 품질검증 지적:
+//       살 수 없는 글로 링크가 4,564칸 중 270칸 갔다. 판매 종료 글 화면은 "함께 보면 좋은 글"에서 다른 상품을 보라고 안내한다).
+//     고정이 깨지는 경우: 후보 글이 시험 도중 판매 종료로 바뀌거나, 정리(pruned)되거나, 같은 상품의 대표 글이 바뀌면 그 글을 가리키던 칸만 다음 순위 글로 바뀐다.
 //     후보도 시험군 글만(RELATED_TARGET_SAME_GROUP) — 링크를 받는 옛 글이 시험군·비교군에 섞이면 두 군의 노출을 비교할 수 없다.
 //     그래서 비교 대상은 "시험군 옛 글(링크를 새로 받음) 대 비교군 옛 글(받는 링크 그대로)"이다.
 //   노출 자료: 저장소의 src/data/naver_impressions.json 은 10/5 스냅샷(digital 73개뿐·10/29 통계 변경 전)이라 쓰지 않았다.
@@ -43,6 +46,7 @@ function oldPosts(posts: Post[]): Post[] {
 	oldPool = listed(posts).filter((p) => {
 		const pid = pidOf(p);
 		return p.data.pubDate.toISOString().slice(0, 10) <= RELATED_OLD_BEFORE && (!pid || primary.get(pid) === p.id)
+			&& p.data.saleStatus !== 'discontinued'
 			&& (!RELATED_TARGET_SAME_GROUP || inRelatedTest(p.id));
 	});
 	return oldPool;
