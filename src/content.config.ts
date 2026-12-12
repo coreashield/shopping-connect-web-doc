@@ -29,6 +29,7 @@ const blog = defineCollection({
 			reviewCount: z.number().int().optional(),        // 가격 갱신 스크립트(web_doc_price_sync)가 채움
 			priceCheckedAt: z.string().optional(),            // 가격·평점 자료 시점(YYYY-MM-DD). 렌더 문장의 기준 연월에 사용
 			priceReadAt: z.string().optional(),               // REV-06: 가격 갱신 도구가 상품 페이지를 직접 읽은 날(YYYY-MM-DD). 가격 이력의 '직접 확인' 점 재료, 화면에는 안 씀
+			priceReadPrice: z.number().optional(),            // REV-06: 그때 읽은 가격. productPrice 는 DB 동기화로도 바뀌므로 따로 둔다. 화면에는 안 씀
 			saleStatus: z.enum(['on_sale', 'discontinued']).optional(), // 직접 확인 결과. discontinued = 판매처 상품 페이지 삭제
 			contentRefreshedAt: z.string().optional(),       // 발행기 --refresh 가 본문을 다시 쓴 날(YYYY-MM-DD, 9/28~)
 			tags: z.array(z.string()).optional(),
