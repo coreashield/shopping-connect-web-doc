@@ -162,6 +162,11 @@ const SITE_BASE = SITE_URL_ENV || CURRENT_DEF?.host || 'https://shopping-log.com
 const LASTMOD = buildLastmodMap();
 const PRUNED_IDS = (() => { try { return new Set(JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'src/data/pruned_posts.json'), 'utf8')).ids || []); } catch { return new Set(); } })();
 const NON_CANONICAL = buildNonCanonicalSet();
+// 12/7~8 MKT-14: 판매 종료 표시를 풀 글 목록(src/data/sale_restore.json, src/lib/site.ts getPosts 와 같은 파일).
+//   remark-discontinued 옵션으로 넘긴다 — 목록이 바뀌면 설정 해시가 바뀌어 콘텐츠 캐시가 비워진다(되돌리기 즉시 반영).
+//   소프트 404 집합(buildSoftDeadSet)에서도 뺀다 — 페이지는 getPosts 가 on_sale 로 바꿔 noindex 가 안 붙으므로 사이트맵도 같게.
+const SALE_RESTORE_IDS = (() => { try { return JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'src/data/sale_restore.json'), 'utf8')).ids || []; } catch { return []; } })();
+const SALE_RESTORE_SET = new Set(SALE_RESTORE_IDS);
 // 판매 종료 + 노출 0 글(소프트 404 후보)은 사이트맵에서도 뺀다 — src/lib/soft-dead.ts 와 같은 규칙(바꾸면 둘 다).
 function buildSoftDeadSet() {
 	const root = path.dirname(fileURLToPath(import.meta.url));
@@ -186,6 +191,8 @@ function buildSoftDeadSet() {
 	const out = new Set();
 	for (const r of rows) {
 		if (r.status !== 'discontinued' || r.top === '디지털/가전' || r.top === '식품') continue;
+		if (SALE_RESTORE_SET.has(r.id)) continue;   // MKT-14: 렌더 시점 on_sale(getPosts) — 페이지 noindex 와 같게
+
 		if (r.pid && pidCount.get(r.pid) > 1) continue;
 		if (IMP[r.id] > 0) continue;
 		out.add(`${SITE_BASE}/blog/${r.id}/`);
@@ -213,7 +220,7 @@ export default defineConfig({
 		// 본문 구매 링크에 rel=nofollow sponsored (src/lib/remark-buy-link-rel.mjs)
 		// 가이드 지시문 문구("재료에는…", "features", "A1 보충.", 상품 번호) 정리 (src/lib/remark-guide-clean.mjs, CON-07 (나) 12/7)
 		//   사이트 목록을 옵션으로 넘긴다 — 목록이 바뀌면 설정 해시가 바뀌어 .astro 콘텐츠 캐시가 비워진다(되돌리기 즉시 반영).
-		remarkPlugins: [remarkDisclosure, remarkImagePerf, remarkDiscontinued, remarkFaq, remarkBuyLinkRel, remarkAltLink, remarkFitBox, remarkCjkBold, [remarkGuideClean, { sites: GUIDE_CLEAN_SITES }]],
+		remarkPlugins: [remarkDisclosure, remarkImagePerf, [remarkDiscontinued, { restoreIds: SALE_RESTORE_IDS }], remarkFaq, remarkBuyLinkRel, remarkAltLink, remarkFitBox, remarkCjkBold, [remarkGuideClean, { sites: GUIDE_CLEAN_SITES }]],
 	},
 	integrations: [
 		mdx(),

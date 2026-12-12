@@ -10,10 +10,17 @@ const REMOVED_NOTE = '판매처 상품 페이지가 삭제되어 구매 링크�
 const isBuyLink = (node) => node.type === 'link' && typeof node.url === 'string' && BUY_LINK.test(node.url);
 const isBlank = (node) => node.type === 'text' && node.value.trim() === '';
 
-export default function remarkDiscontinued() {
+// 12/7~8 MKT-14: restoreIds(src/data/sale_restore.json, astro.config.mjs 가 넘김)에 든 글은 판매 종료로 보지 않는다
+//   — DB ON·제휴 링크가 있는데 가격 동기화의 잘못된 주소(brand.naver.com) 404 로 discontinued 가 붙은 글. src/lib/site.ts getPosts 와 같은 목록.
+//   idOf: 콘텐츠 id 는 파일명(확장자 뺀 것)과 같다(src/content/blog 파일명은 소문자·숫자·하이픈만).
+const idOf = (file) => String(file?.path || file?.history?.[0] || '').split(/[\\/]/).pop().replace(/\.mdx?$/, '');
+
+export default function remarkDiscontinued(options = {}) {
+	const restore = new Set(options.restoreIds || []);
 	return (tree, file) => {
 		const fm = file.data?.astro?.frontmatter;
 		if (!fm || fm.saleStatus !== 'discontinued') return;
+		if (restore.size && restore.has(idOf(file))) return;
 
 		visit(tree, 'paragraph', (node) => {
 			if (!node.children?.some(isBuyLink)) return;
