@@ -1,7 +1,8 @@
 // 분류 페이지 /c/{대}/{중}/.../?page=N — 점수 순 목록 30개씩
 // 11/8: 1쪽 맨 위 TOP 5 한눈에 비교표(pos=cat_table, 상품명 칸 고정) + ItemList 스키마
 //       세그먼트 /c/{…세부}/{under-100k|100k-300k|reviews-1k|on-sale}/ — lib/segments.js PILOT 분류만
-import { sb, getCats, cached, CARD_COLS } from '../../lib/db.js';
+//   12/12 OPT-13: 세부 분류(하위 분류 없음) 1쪽에만 "이 분류 비교" 링크 1개 — 비교 페이지가 있는 300개 분류만(_data/vs.json, DB 조회 없음)
+import { sb, getCats, getVs, cached, CARD_COLS } from '../../lib/db.js';
 import { layout, img, card, catHref, breadcrumb, breadcrumbLd, esc, fmtN, won, wonShort, cntShort, html, notFound, SITE } from '../../lib/render.js';
 import { SEGMENTS, pilotTabs, REDUNDANT_SHARE } from '../../lib/segments.js';
 
@@ -58,6 +59,7 @@ export async function onRequestGet(context) {
     const pages = Math.ceil(total / PER);
     const canonical = `${SITE.origin}${catHref(segs)}${page > 1 ? `?page=${page}` : ''}`;
     const nav = pages > 1 ? `<nav class="pager">${page > 1 ? `<a href="?page=${page - 1}" rel="prev">이전</a>` : ''}<span>${page} / ${pages}</span>${page < pages ? `<a href="?page=${page + 1}" rel="next">다음</a>` : ''}</nav>` : '';
+    const vs = isLeaf && page === 1 ? (await getVs(context))[path] : null;
     const body = `
 ${breadcrumb(segs.slice(0, -1), last)}
 <section class="page-head">
@@ -67,7 +69,8 @@ ${breadcrumb(segs.slice(0, -1), last)}
   ${subs.length ? `<div class="cchips sm">${subs.map(([c, v]) => `<a href="${catHref([...segs, c])}">${esc(c)} <small>${fmtN(v.n)}</small></a>`).join('')}</div>` : ''}
   ${tabs ? segTabs(segs, tabs, null) : ''}
 </section>
-${page === 1 ? compareTable(rows.slice(0, 5), `${last} TOP 5 한눈에 비교`, 'cat_table') : ''}
+${page === 1 ? compareTable(rows.slice(0, 5), `${last} TOP 5 한눈에 비교`, 'cat_table') : ''}${vs ? `
+<section class="kcard" style="margin:16px 0"><h2 class="kh">이 분류 비교</h2><p><a href="${esc(vs.href)}">${esc(vs.title)} →</a></p></section>` : ''}
 <div class="pgrid" role="list">${rows.map((p, i) => card(p, 'cat', page === 1 ? i + 1 : (page - 1) * PER + i + 1)).join('')}</div>
 ${nav}`;
     return html(layout({

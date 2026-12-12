@@ -13,6 +13,9 @@ const i = process.argv.indexOf('--since');
 const since = i > 0 ? process.argv[i + 1] : null;
 
 const urls = [`https://${HOST}/`];
+// OPT-13 비교 페이지(build_vs.mjs 산출물). 서치어드바이저 수집 요청 목록에는 넣지 않는다 — IndexNow·사이트맵만.
+const VS = path.join(HERE, '../public/_data/vs.json');
+if (fs.existsSync(VS)) for (const v of Object.values(JSON.parse(fs.readFileSync(VS, 'utf8')))) urls.push(`https://${HOST}${v.href}`);
 for (let from = 0; ; from += 1000) {
   const q = `product_pages?published=eq.true&select=product_id${since ? `&built_at=gte.${since}` : ''}&order=product_id`;
   const r = await fetch(`${SB}/rest/v1/${q}`, { headers: { apikey: SK, Authorization: `Bearer ${SK}`, Range: `${from}-${from + 999}` } });
