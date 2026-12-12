@@ -15,7 +15,7 @@ export const vsPath = (a, b) => `/vs/${a.product_id}-${b.product_id}/`;
 
 // 제목·문장용 짧은 이름: 24자 안 낱말 경계. 숫자로 시작하면 브랜드를 앞에 붙인다(제목 앞 숫자 조각 금지, OPT-15)
 //   병명은 우리 문장에서 효능처럼 읽히고 행사·배송 조건은 끝났을 수 있어 뺀다(콘텐츠팀 12/12). 표의 상품명은 판매처 이름 그대로 둔다
-const plain = (s) => s.replace(/^\((특별이벤트|N배송)\)\s*/, '').replace(/약 백내장|백내장|협착증|감기|아킬레스건염|당뇨|자세교정|점빼고|화상|상처|목디스크|디스크(?= 복대)|알러지케어|알러지/g, '').replace(/\s+/g, ' ').trim() || s;
+const plain = (s) => s.replace(/^\((특별이벤트|N배송)\)\s*/, '').replace(/약 백내장|백내장|협착증|감기|아킬레스건염|당뇨|자세교정|점빼고|화상(?!\s?영어)|상처|목디스크|디스크(?= 복대)|알러지케어|알러지/g, '').replace(/\s+/g, ' ').trim() || s;
 function brief(p) {
   const own = plain(p.name).replace(/^\d+년\s*전통\s+/, '');
   const name = /^\d/.test(own) && p.brand && !/^\d/.test(p.brand) && !own.includes(p.brand) ? `${p.brand} ${own}` : own;
