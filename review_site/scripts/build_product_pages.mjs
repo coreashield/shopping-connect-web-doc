@@ -7,10 +7,20 @@
 //     --publish-wave N : wave <= N 인 행을 published=true (기본 1). 물결 1=리뷰 1,000+, 2=100~999, 3=나머지.
 //     --dry            : DB 쓰지 않고 집계만.
 //   끝나면 review_site/public/_data/cats.json(분류 트리·개수)을 쓴다 → 배포해야 홈·분류 화면에 반영.
+//
+// 2026-12-12 REV-06 (운영 회사 dev, PM B 결재): 가격 이력 쌓기 — src/data/price_history.json 에 오늘 관측을 덧붙인다.
+//   왜: "기간 최저가·가격 변동"을 글에 쓰려면 날짜별 가격이 있어야 하는데 DB 는 현재 값만 갖고 이력 테이블이 없다.
+//   무엇을: 판매중 상품의 DB 가격이 직전 기록과 달라졌을 때만 점을 만든다(처음 보는 상품은 기준점 하나).
+//           가격이 같은 날은 점을 만들지 않는다 — updated_at 은 가격을 읽지 않은 수정에도 옮겨져 확인의 증거가 아니다.
+//           글 머리말 priceReadAt + priceReadPrice 짝(가격 갱신 도구가 상품 페이지를 직접 읽은 날과 그때 읽은 가격)은
+//           가격이 같아도 "마지막 확인" 점으로 남긴다. productPrice 는 DB 동기화로도 바뀌므로 이 점의 가격으로 쓰지 않는다.
+//   화면에는 아직 쓰지 않는다(어디서도 import 하지 않음 → 사이트 빌드에 영향 없음). --dry 는 이력 파일을 쓰지 않는다.
+//   이력 단계가 실패해도 리뷰 사이트 갱신은 계속한다. 규칙·파일 모양은 scripts/lib/price_history.mjs. 되돌리기: revert PR(파일은 남겨도 무해).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isProductPhoto } from '../../scripts/lib/product_photo.mjs';
+import { loadHistory, appendToday, saveHistory, kstToday, readPairFromHead } from '../../scripts/lib/price_history.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SITE_DIR = path.resolve(HERE, '..');
@@ -48,6 +58,36 @@ function blogProductIds() {
     if (m) ids.add(m[1]);
   }
   return ids;
+}
+
+// REV-06: 글 머리말의 "직접 읽은 날 + 그때 읽은 가격" 짝. 짝이 없는 글은 내지 않는다(productPrice 로 대신하지 않는다).
+function blogPriceReads() {
+  const out = [];
+  for (const f of fs.readdirSync(BLOG_DIR)) {
+    const r = readPairFromHead(fs.readFileSync(path.join(BLOG_DIR, f), 'utf8').slice(0, 3000));
+    if (r) out.push(r);
+  }
+  return out;
+}
+
+// REV-06: 오늘 관측을 가격 이력에 덧붙인다. 실패해도 던지지 않는다(리뷰 사이트 갱신이 먼저).
+function appendPriceHistory(products) {
+  try {
+    const file = path.resolve(SITE_DIR, '../src/data/price_history.json');
+    const history = loadHistory(file);
+    const rows = [];
+    for (const p of products) {
+      const price = num(p.price_numeric);
+      if (price) rows.push({ id: String(p.product_id), price });
+    }
+    const stat = appendToday(history, { today: kstToday(), products: rows, reads: blogPriceReads() });
+    const line = `가격 이력: 새 상품 기준점 ${stat.base} · 가격 바뀜 ${stat.change} · 직접 확인(가격 같음) ${stat.confirm}${stat.readConflict ? ` · 같은 날 읽은 값이 달라 버림 ${stat.readConflict}` : ''}`;
+    if (DRY) { console.log(`${line} — DRY, 파일 쓰지 않음`); return; }
+    const w = saveHistory(file, history);
+    console.log(`${line} → 상품 ${w.products}개, ${(w.bytes / 1024).toFixed(0)} KB`);
+  } catch (e) {
+    console.error(`⚠️ 가격 이력 덧붙이기 실패(계속 진행): ${e.message}`);
+  }
 }
 
 // ── 정리 ────────────────────────────────────────────────
@@ -280,6 +320,7 @@ async function main() {
   const factsPath = path.resolve(SITE_DIR, '../src/data/product_facts.json');
   fs.writeFileSync(factsPath, JSON.stringify(facts));
   console.log(`본사이트 글 사실값 ${Object.keys(facts).length}개 → ${factsPath}`);
+  appendPriceHistory(products);
   if (FACTS_ONLY) return;
 
   const seen = new Set();
