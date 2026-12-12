@@ -74,7 +74,13 @@ if (pid) {
 	}
 }
 // 10/21 review101 "리뷰 기반 구매 판단" 카드: 본문 h2 마다 제목 + 첫 문단 미리보기 → 해당 소제목으로 이동
+// 12/12 REV-05(PM B 결재): 미리보기에서 구매 링크는 글자까지 통째로 뺀다. 링크 글자만 남기던 탓에 옛 문구
+//   "상품 최저가·구매하러 가기"가 카드 소제목 아래에 그대로 나갔다(4쪽) — 확인하지 않은 "최저가" 단정이다.
+//   본문 링크는 remark-buy-link-rel 이 렌더 때 문구를 바꾸지만 미리보기는 원문(post.body)에서 뽑아 그 손길이 닿지 않았다.
+//   md 파일·본문 링크는 그대로. 되돌리기 = BUY_LINK_MD 치환 한 줄 삭제.
+const BUY_LINK_MD = /\[[^\]]*\]\((?:\/go\/|https?:\/\/naver\.me\/)[^)]*\)/g;
 const plain = (md: string) => md
+	.replace(BUY_LINK_MD, ' ')
 	.replace(/!\[[^\]]*\]\([^)]*\)|<img[^>]*>/g, ' ').replace(/^\|.*\|$/gm, ' ').replace(/^>.*$/gm, ' ')
 	.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`#>]/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const chunks = post.body ? post.body.split(/^## /m).slice(1) : [];
