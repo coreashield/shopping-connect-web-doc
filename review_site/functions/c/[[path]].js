@@ -5,6 +5,7 @@
 import { sb, getCats, getVs, cached, CARD_COLS } from '../../lib/db.js';
 import { layout, img, card, catHref, breadcrumb, breadcrumbLd, esc, fmtN, won, wonShort, cntShort, html, notFound, SITE } from '../../lib/render.js';
 import { SEGMENTS, pilotTabs, REDUNDANT_SHARE } from '../../lib/segments.js';
+import { VS_ENABLED } from '../../lib/vs.js';
 
 const PER = 30;
 
@@ -59,7 +60,7 @@ export async function onRequestGet(context) {
     const pages = Math.ceil(total / PER);
     const canonical = `${SITE.origin}${catHref(segs)}${page > 1 ? `?page=${page}` : ''}`;
     const nav = pages > 1 ? `<nav class="pager">${page > 1 ? `<a href="?page=${page - 1}" rel="prev">이전</a>` : ''}<span>${page} / ${pages}</span>${page < pages ? `<a href="?page=${page + 1}" rel="next">다음</a>` : ''}</nav>` : '';
-    const vs = isLeaf && page === 1 ? (await getVs(context))[path] : null;
+    const vs = VS_ENABLED && isLeaf && page === 1 ? (await getVs(context))[path] : null;
     const body = `
 ${breadcrumb(segs.slice(0, -1), last)}
 <section class="page-head">

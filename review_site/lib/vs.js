@@ -4,6 +4,9 @@
 //   공용 style.css·render.js 는 건드리지 않는다 — /p 화면이 판정 창 끝까지 그대로여야 한다(PM 조건 3). 추가 모양은 아래 CSS 만.
 import { layout, esc, won, fmtN, img, breadcrumb, catHref, SITE } from './render.js';
 
+// 끄기 스위치 = 되돌리는 법. false 로 바꿔 병합하면 다음 06:10 빌드가 /vs 산출물을 지우고, 사이트맵 색인과 /c 비교 링크도 빠진다.
+export const VS_ENABLED = true;
+
 const CSS = `<style>.vs-tbl th,.vs-tbl td{white-space:normal!important;text-align:left!important;vertical-align:top!important}.vs-tbl .stick{min-width:5.5em!important;max-width:7em!important}
 .vs-tbl thead th{font-size:14px!important;color:inherit!important;font-weight:600!important}.vs-tbl img,.vs-buy img{display:block;border-radius:8px;margin-bottom:8px;object-fit:cover}
 .vs-ans{font-size:16px;line-height:1.7;margin:0}.vs-name{font-weight:600;margin:0 0 6px}.vs-price{font-size:20px;font-weight:700;margin:0 0 10px}</style>`;
