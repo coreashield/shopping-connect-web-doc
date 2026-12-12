@@ -13,6 +13,7 @@ import { factsOf } from '../../lib/facts';
 import { isSoftDead } from '../../lib/soft-dead';
 import { isPruned, listed } from '../../lib/pruned';
 import { isCompareTop } from '../../lib/compare-top';
+import { inRelatedTest, relatedForTest } from '../../lib/related-test';
 
 export async function getStaticPaths() {
 	const posts = await getPosts();
@@ -37,7 +38,10 @@ const top = topCategory(post.data.category);
 const sameSub = sub ? all.filter((p) => subPath(p.data.category) === sub).sort(byDate) : [];
 const sameTop = all.filter((p) => topCategory(p.data.category) === top && !sameSub.includes(p)).sort(byDate);
 const rest = all.filter((p) => !sameSub.includes(p) && !sameTop.includes(p)).sort(byDate);
-const relatedPosts = listed([...sameSub, ...sameTop, ...rest]).slice(0, 6);
+const byNewest = listed([...sameSub, ...sameTop, ...rest]);
+// 12/12 REV-02 시험: digital 글 절반(id 해시 짝수)만 "최신 2 + 글마다 고정된 옛 글 4" — 최신 6개 규칙은 노출 받는 옛 글에 링크가 거의 안 갔다.
+//   규칙·판정·되돌리기는 src/lib/related-test.ts (RELATED_TEST_PARITY = null 이면 모든 글이 지금 규칙).
+const relatedPosts = inRelatedTest(post.id) ? relatedForTest(post, posts, byNewest) : byNewest.slice(0, 6);
 // 이 글이 속한 토픽 허브(필러) — 글에서 허브로 링크(양방향 클러스터).
 //   10/20 점검: 허브는 글 15개+ 분류만 생기는데 링크는 모든 글에 달려 /topic/ 404 가 91개였다 → 있는 허브만 링크
 const hubCandidate = hubForPost(post);
