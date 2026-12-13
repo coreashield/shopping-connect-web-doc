@@ -102,8 +102,8 @@ ${breadcrumb(a.cats, '비교')}
   });
 }
 
-// 짝이 내려갔을 때 쓰는 404 (Pages 는 가장 가까운 폴더의 404.html 을 404 상태로 내보낸다)
+// 짝이 내려갔고 보낼 분류도 없을 때, 또는 배정에 없는 주소에 쓰는 404 (Pages 는 가장 가까운 폴더의 404.html 을 404 상태로 내보낸다)
 export const renderVs404 = () => layout({
   title: `페이지를 찾을 수 없어요 | ${SITE.name}`, description: SITE.desc, noindex: true,
-  body: '<section class="empty"><h1>지금은 볼 수 없는 비교예요</h1><p>두 상품 중 하나라도 판매가 끝나면 비교 페이지를 내립니다.</p><p><a class="btn btn-primary" href="/">다른 상품 보기</a></p></section>',
+  body: '<section class="empty"><h1>지금은 볼 수 없는 비교예요</h1><p>두 상품 중 하나라도 이 사이트에서 내려가면 비교 페이지를 내립니다.</p><p><a class="btn btn-primary" href="/">다른 상품 보기</a></p></section>',
 });
