@@ -12,8 +12,11 @@ export async function sb(env, pathAndQuery, { count = false } = {}) {
   return { rows, total };
 }
 
+// 12/13 REV-07(PM 결재 B): 비공개 행도 같은 조회 1번으로 읽는다 — 본사이트 글로 옮긴 상품(data.moved)은 301,
+//   판매 종료 상품(data.ended)은 "판매 종료" 200 으로 그리려면 행이 필요하다. 공개 여부 판단은 functions/p/[id].js.
+//   목록·사이트맵·순위·검색·/go/ 는 각자 published=eq.true 로 걸러 비공개 행이 섞이지 않는다.
 export async function getPage(env, id) {
-  const rows = await sb(env, `product_pages?product_id=eq.${encodeURIComponent(id)}&published=eq.true&select=product_id,name,score,review_count,cat_path,data,built_at&limit=1`);
+  const rows = await sb(env, `product_pages?product_id=eq.${encodeURIComponent(id)}&select=product_id,name,score,review_count,cat_path,data,built_at,published&limit=1`);
   return rows[0] || null;
 }
 
@@ -50,6 +53,8 @@ export async function cached(context, render) {
   } catch (e) {
     return new Response('일시적인 오류입니다. 잠시 후 다시 시도해 주세요.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '120' } });
   }
-  if (res.status === 200 && !bypass) context.waitUntil(cache.put(request, res.clone()));
+  // 12/13 REV-07: 캐시 헤더를 단 301(본사이트 글로 옮긴 상품)도 하루 둔다 — 옮긴 주소 요청마다 DB 를 읽지 않게.
+  const keep = res.status === 200 || (res.status === 301 && res.headers.has('Cache-Control'));
+  if (keep && !bypass) context.waitUntil(cache.put(request, res.clone()));
   return res;
 }

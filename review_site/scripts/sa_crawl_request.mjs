@@ -8,7 +8,10 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // 로그인 판정·버튼 복구는 라이브 repo 공용 모듈(11/11)
-const { SA_WAIT_CODE, saRelogin } = await import(pathToFileURL('F:/기타/새 폴더/shopping_connect/tools/naver_sa_login.mjs').href);
+//   12/13: 라이브 클론 드라이브 글자가 F:→E: 로 바뀌어 02:40 실행이 모듈을 못 찾고 멈춤 → 환경 변수·E:·F: 순으로 찾는다.
+const LIVE_REPO = [process.env.LIVE_REPO, 'E:/기타/새 폴더/shopping_connect', 'F:/기타/새 폴더/shopping_connect'].find((p) => p && fs.existsSync(path.join(p, 'tools/naver_sa_login.mjs')));
+if (!LIVE_REPO) { console.error('❌ 라이브 클론(tools/naver_sa_login.mjs)을 찾지 못함 — LIVE_REPO 환경 변수로 경로 지정'); process.exit(1); }
+const { SA_WAIT_CODE, saRelogin } = await import(pathToFileURL(path.join(LIVE_REPO, 'tools/naver_sa_login.mjs')).href);
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SITE = 'review.shopping-log.com';
