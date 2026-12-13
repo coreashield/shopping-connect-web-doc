@@ -8,6 +8,7 @@ import Footer from '../../components/Footer.astro';
 import FormattedDate from '../../components/FormattedDate.astro';
 import Header from '../../components/Header.astro';
 import { categoryList } from '../../lib/categories';
+import { guideTopics } from '../../lib/guide-topics';
 import { SITE_TITLE } from '../../consts';
 
 export async function getStaticPaths() {
@@ -35,16 +36,16 @@ const prices = posts
 	.sort((a: number, b: number) => a - b);
 // 10/5: 서치어드바이저 30일 — 분류 8개 노출 6,150·클릭 2(0.03%). "추천 705개 가격 비교 (100원~770,000원)"은
 //   누를 이유가 없다. 비교 가이드가 있으면 그 주제(검색어)를 제목 앞에, 설명엔 "1개당 가격·규격으로 비교"를 적는다.
-const gq = guides.map((g: any) => g.data.query).filter(Boolean);
+const gq = guideTopics(guides, 5);
 // 12/12 REV-01: 제목·설명의 글 수·연월·가격대처럼 빌드마다 바뀌는 숫자를 뺐다 — 발행할 때마다 제목이 바뀌었다(네이버 가이드: 제목을 자주 바꾸면 불이익). 화면 본문의 개수 표시는 그대로.
-//   가이드 주제(검색어) 3개는 그대로 둔다 — 새 가이드가 실릴 때만 바뀐다.
+// 12/12 REV-04: 가이드 주제 3개(설명은 5개)도 최신순 → 먼저 쓴 순으로 고정, 겹치는 낱말 제외(src/lib/guide-topics.ts).
 const title = gq.length
 	? `${gq.slice(0, 3).join('·')} 비교 가이드 — ${name} 고르는 법 | ${SITE_TITLE}`
 	: prices.length
 		? `${name} 추천 상품 가격 비교 | ${SITE_TITLE}`
 		: `${name} 추천 상품 모음 | ${SITE_TITLE}`;
 const description = gq.length
-	? `${gq.slice(0, 5).join(', ')} 등 ${name} 분류를 1개당 가격·규격·용도로 비교한 가이드와 상품 추천 글. 가격은 판매처 표시 기준이며 확인 날짜를 함께 적었습니다.`
+	? `${gq.join(', ')} 등 ${name} 분류를 1개당 가격·규격·용도로 비교한 가이드와 상품 추천 글. 가격은 판매처 표시 기준이며 확인 날짜를 함께 적었습니다.`
 	: prices.length
 	? `${name} 상품을 가격과 후기, 스펙 기준으로 비교해 정리했습니다. 각 글에 판매처 가격과 확인 시점, 추천 대상을 함께 적었습니다.`
 	: `${name} 상품을 가격과 후기, 스펙 기준으로 비교해 정리했습니다. 각 글에 판매처와 확인 시점, 추천 대상을 함께 적었습니다.`;
