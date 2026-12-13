@@ -28,9 +28,11 @@ export async function onRequestGet(context) {
 // 옮긴 주소는 우리 글 주소 형식일 때만 따른다(DB 값이 잘못돼도 다른 곳으로 보내지 않는다).
 const MOVED_OK = /^https:\/\/(?:(?:digital|food|style|family|life)\.)?shopping-log\.com\/blog\/[a-z0-9-]+\/$/;
 
-// 판매 종료 상품: 200 으로 남기되 "판매 종료"가 먼저 보이고, 구매 버튼·/go/ 링크·구매 판정(점수·추천)은 싣지 않는다.
+// 판매중 목록에서 빠진 상품: 200 으로 남기되 "판매 링크를 제공하지 않는 상품" 안내가 먼저 보이고, 구매 버튼·/go/ 링크·구매 판정(점수·추천)은 싣지 않는다.
 //   가격은 "마지막 확인 가격"으로만(현재 가격처럼 쓰지 않는다). 대안은 빌드가 판매 중인 같은 분류 상품으로 채워 둔 data.alts.
-//   robots 메타는 레이아웃 기본값 그대로(네이버 색인 가능, 구글은 12/4 조치대로 홈만).
+//   12/13 재작업(PM 결정): 모든 로봇 noindex,follow — 구매 버튼도 현재 가격도 없는 얇은 페이지 약 4천 개가 한꺼번에 색인되면
+//   사이트 평가에 불리할 수 있다(본사이트 판매 종료 글 soft-dead 와 같은 처리). 목적은 옛 링크 방문자에게 404 대신 대안을 보여 주는 것.
+//   빌드가 아는 것은 판매중 목록(status=ON)에 없다는 것뿐이라 "판매 종료"로 단정하지 않는다.
 function renderEnded(row, env) {
   const d = row.data;
   const cats = d.cats || [];
@@ -38,19 +40,19 @@ function renderEnded(row, env) {
   const canonical = `${SITE.origin}/p/${row.product_id}/`;
   const listHref = cats.length ? catHref(cats) : '/category/';
   const since = /^\d{4}-\d{2}-\d{2}$/.test(String(d.ended)) ? d.ended : '';
-  const title = `${row.name} — 판매 종료 상품 기록 | ${SITE.name}`;
+  const title = `${row.name} — 판매 링크를 제공하지 않는 상품 | ${SITE.name}`;
   const description = `${row.name}은(는) 판매가 끝났거나 제휴 판매 대상에서 빠진 상품입니다. 판매 당시 리뷰 기록과 같은 ${leaf} 분류의 판매 중인 상품을 안내합니다.`.slice(0, 155);
   const alts = (d.alts || []).slice(0, 4);
   const body = `
-<div class="detail-bar"><h2>판매 종료 상품</h2><a class="btn btn-light btn-sm" href="${listHref}">← 목록으로</a></div>
-<section class="kcard tint-orange"><h2 class="kh"><span class="kh-ic ic-orange">!</span>판매가 종료된 상품입니다</h2>
+<div class="detail-bar"><h2>판매 링크를 제공하지 않는 상품</h2><a class="btn btn-light btn-sm" href="${listHref}">← 목록으로</a></div>
+<section class="kcard tint-orange"><h2 class="kh"><span class="kh-ic ic-orange">!</span>지금은 판매 링크를 제공하지 않는 상품입니다</h2>
   <p>이 상품은 ${since ? `${esc(since)} 확인 기준으로 ` : ''}판매가 끝났거나 제휴 판매 대상에서 빠져 구매 버튼을 내렸습니다. 아래 내용은 판매 당시 기록이며 가격·재고는 현재 정보가 아닙니다.</p>
   <p><a class="btn btn-primary" href="${listHref}">판매 중인 ${esc(leaf)} 보기</a></p>
 </section>
 <section class="kcard pd-hero">
   <div class="gal"><div class="gal-main-wrap${d.imgs?.[0] ? '' : ' gal-empty'}">${d.imgs?.[0] ? `<img class="gal-main" src="${esc(img(d.imgs[0], 640))}" alt="${esc(row.name)}" width="640" height="640">` : '상품 사진'}</div></div>
   <div class="pd-info">
-    <div class="badges">${cats[0] ? `<a class="badge badge-primary" href="${catHref([cats[0]])}">${esc(cats[0])}</a>` : ''}${cats.length ? `<a class="badge badge-light" href="${listHref}">${esc(leaf)}</a>` : ''}<span class="badge badge-outline">판매 종료</span></div>
+    <div class="badges">${cats[0] ? `<a class="badge badge-primary" href="${catHref([cats[0]])}">${esc(cats[0])}</a>` : ''}${cats.length ? `<a class="badge badge-light" href="${listHref}">${esc(leaf)}</a>` : ''}<span class="badge badge-outline">판매 링크 없음</span></div>
     <h1>${esc(d.fullName || row.name)}</h1>
     ${d.brand ? `<p class="pd-brand">${esc(d.brand)}</p>` : ''}
     <p class="pd-kind">${esc(leaf)} · 판매 당시 기록</p>
@@ -66,7 +68,7 @@ ${d.attrs?.length ? `<section class="kcard"><h2 class="kh">판매 당시 구매�
 </section>` : ''}
 ${d.spec?.length ? `<section class="kcard"><h2 class="kh">제품 상세 정보</h2><dl class="kv kv-sm">${d.spec.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>` : ''}
 <p class="back"><a class="btn btn-light" href="${listHref}">← 목록으로 돌아가기</a></p>`;
-  return layout({ title, description, canonical, body, jsonld: [breadcrumbLd(cats, row.name, canonical)], env, nav: 'category', image: d.imgs?.[0] ? img(d.imgs[0], 640) : '' });
+  return layout({ title, description, canonical, body, jsonld: [breadcrumbLd(cats, row.name, canonical)], noindex: true, env, nav: 'category', image: d.imgs?.[0] ? img(d.imgs[0], 640) : '' });
 }
 
 function render(row, env) {
