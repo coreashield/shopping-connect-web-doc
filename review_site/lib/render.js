@@ -182,10 +182,15 @@ export function breadcrumbLd(cats, last, lastUrl) {
 export function notFound(env) {
   return new Response(layout({
     title: `페이지를 찾을 수 없어요 | ${SITE.name}`, description: SITE.desc, noindex: true, env,
-    body: `<section class="empty"><h1>판매가 끝났거나 없는 상품이에요</h1><p>판매 종료된 상품은 페이지를 내립니다.</p><p><a class="btn btn-primary" href="/">다른 상품 보기</a></p></section>`,
+    body: `<section class="empty"><h1>페이지를 찾을 수 없어요</h1><p>주소가 잘못됐거나 이 사이트에서 다루지 않는 상품입니다.</p><p><a class="btn btn-primary" href="/">다른 상품 보기</a></p></section>`,
   }), { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }
 
 export const html = (body, maxAge = 3600) => new Response(body, {
   headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': `public, max-age=${maxAge}, s-maxage=86400` },
+});
+
+// 12/13 REV-07: 캐시되는 301 — Response.redirect 는 캐시 헤더가 없어 lib/db.js cached() 가 엣지 캐시에 두지 않는다.
+export const movedTo = (to, maxAge = 3600) => new Response(null, {
+  status: 301, headers: { Location: to, 'Cache-Control': `public, max-age=${maxAge}, s-maxage=86400` },
 });

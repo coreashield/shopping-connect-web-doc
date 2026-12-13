@@ -40,14 +40,38 @@ async function fetchAllProducts() {
   return out;
 }
 
-function blogProductIds() {
-  const ids = new Set();
+// 12/13 REV-07(PM 결재 B): 글이 있는 상품 번호 → 그 글 주소. 리뷰에서 빠진 상품의 /p/ 를 404 대신 글로 301 보내는 데 쓴다.
+//   글이 어느 호스트에 실리는지는 src/lib/site.ts 의 SUB_SITES·ownerOf 와 같은 규칙이다(.ts 라 못 불러와 복제 — 바꾸면 둘 다).
+//   한 상품에 글이 여럿이면(935개) 정리 대상(noindex)·판매 종료 표시가 아닌 글 → 최신 글 순으로 하나.
+const SUB_HOSTS = [
+  { tops: ['디지털/가전'], host: 'digital.shopping-log.com' },
+  { tops: ['식품'], host: 'food.shopping-log.com' },
+  { tops: ['화장품/미용', '패션의류', '패션잡화'], since: '2026-11-09', host: 'style.shopping-log.com' },
+  { tops: ['출산/육아', '여가/생활편의'], since: '2026-11-09', host: 'family.shopping-log.com' },
+  { tops: ['스포츠/레저', '가구/인테리어'], since: '2026-11-09', host: 'life.shopping-log.com' },
+];
+export function postUrl(slug, category, pubDate) {
+  const top = String(category || '').split('>')[0].trim();
+  const sub = SUB_HOSTS.find((s) => s.tops.includes(top) && (!s.since || String(pubDate || '') >= s.since));
+  return `https://${sub ? sub.host : 'shopping-log.com'}/blog/${slug}/`;
+}
+export function blogProductIds() {
+  let pruned = new Set();
+  try { pruned = new Set(JSON.parse(fs.readFileSync(path.resolve(SITE_DIR, '../src/data/pruned_posts.json'), 'utf8')).ids); } catch { /* 없으면 순위만 덜 정확 */ }
+  const best = new Map();   // productId → { url, key }
   for (const f of fs.readdirSync(BLOG_DIR)) {
+    if (!/\.mdx?$/.test(f)) continue;
     const head = fs.readFileSync(path.join(BLOG_DIR, f), 'utf8').slice(0, 3000);
     const m = head.match(/^productId:\s*"?(\d+)"?/m);
-    if (m) ids.add(m[1]);
+    if (!m) continue;
+    const slug = f.replace(/\.mdx?$/, '');
+    const pick = (k) => head.match(new RegExp(`^${k}:\\s*"?([^"\\n]+)"?`, 'm'))?.[1]?.trim() || '';
+    const day = pick('pubDate').slice(0, 10);
+    const key = `${pruned.has(slug) ? 0 : 1}${pick('saleStatus') === 'discontinued' ? 0 : 1}${day}`;
+    const cur = best.get(m[1]);
+    if (!cur || key > cur.key) best.set(m[1], { url: postUrl(slug, pick('category'), day), key });
   }
-  return ids;
+  return new Map([...best].map(([id, v]) => [id, v.url]));
 }
 
 // ── 정리 ────────────────────────────────────────────────
@@ -248,6 +272,68 @@ async function upsert(rows) {
   process.stdout.write('\n');
 }
 
+const altOf = (c) => ({ id: c.product_id, name: c.name, price: c.data.price, rating: c.data.rating, reviews: c.review_count, score: c.score, img: c.data.imgs[0] || null });
+
+// 12/13 REV-07(PM 결재 B): 이번 실행에서 빠진 상품 정리. 예전에는 published 만 false 로 바꿔 /p/ 주소가 404 가 됐다
+//   (수집 요청한 2,527개 중 329개). 이제 비공개로 바꾸면서 data 안에 표시를 남기고, 함수(functions/p/[id].js)가 그것을 읽는다.
+//     글이 있는 상품            → data.moved = 글 주소            → 301
+//     판매중 목록에 없는 상품    → data.ended = 처음 확인한 날짜    → "판매 종료" 200, data.alts 는 지금 공개 중인 같은 분류 상품
+//     판매중인데 뺀 상품(분류 태그 등) → 표시 없음                 → 404(예전과 같음)
+//   칸을 늘리지 않으려고 data(JSON) 안에 넣는다. JSON 한 칸만 고치는 PATCH 가 없어 해당 행을 읽어 같은 upsert 로 다시 쓴다.
+//   쓰는 행: 새로 빠진 행 + 표시가 달라진 행 + 대안이 판매 종료된 행만(배포 뒤 첫 실행만 밀린 비공개 행 전부).
+const ROW_COLS = 'product_id,cat1,cat_path,name,score,review_count,affiliate_link,wave,data';
+export async function retire(pages, products, blog, byCat) {
+  const ids = new Set(pages.map((x) => x.product_id));
+  const live = new Set(pages.filter((x) => x.published).map((x) => x.product_id));
+  const on = new Set(products.map((p) => String(p.product_id)));
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);   // 한국 날짜
+  const todo = new Map();
+  const n = { moved: 0, ended: 0, plain: 0, fresh: 0 };
+  for (const pub of [true, false]) {
+    const sel = pub ? 'product_id,cat_path' : 'product_id,cat_path,moved:data->>moved,ended:data->>ended,alts:data->alts';
+    for (let from = 0; ; from += 1000) {
+      const r = await fetch(`${SB}/rest/v1/product_pages?select=${sel}&published=eq.${pub}&order=product_id`, { headers: { ...H, Range: `${from}-${from + 999}` } });
+      if (!r.ok) throw new Error(`product_pages 읽기 ${r.status} ${await r.text()}`);
+      const rows = await r.json();
+      for (const x of rows) {
+        const id = String(x.product_id);
+        if (ids.has(id)) continue;
+        const moved = blog.get(id) || null;
+        const ended = !moved && !on.has(id) ? (x.ended || today) : null;
+        let alts = null;
+        if (ended) {
+          const cur = Array.isArray(x.alts) ? x.alts : [];
+          if (pub || !cur.length || cur.some((a) => !live.has(String(a.id)))) {
+            const next = (byCat.get(x.cat_path) || []).filter((c) => c.published).slice(0, 4).map(altOf);
+            if (pub || next.map((a) => a.id).join() !== cur.map((a) => a.id).join()) alts = next;
+          }
+        }
+        if (!pub && (x.moved || null) === moved && (x.ended || null) === ended && !alts) continue;
+        todo.set(id, { moved, ended, alts });
+        if (pub || (x.moved || null) !== moved || (x.ended || null) !== ended) n[moved ? 'moved' : ended ? 'ended' : 'plain']++; else n.fresh++;
+      }
+      if (rows.length < 1000) break;
+    }
+  }
+  console.log(`빠진 상품 정리 ${todo.size}행 — 글로 이동(301) ${n.moved} · 판매 종료(200) ${n.ended} · 표시 없음(404) ${n.plain} · 대안만 갱신 ${n.fresh}`);
+  if (DRY || !todo.size) return;
+  const list = [...todo.keys()];
+  const out = [];
+  for (let i = 0; i < list.length; i += 100) {
+    const r = await fetch(`${SB}/rest/v1/product_pages?select=${ROW_COLS}&product_id=in.(${list.slice(i, i + 100).join(',')})`, { headers: H });
+    if (!r.ok) throw new Error(`product_pages 읽기 ${r.status} ${await r.text()}`);
+    for (const row of await r.json()) {
+      const t = todo.get(String(row.product_id));
+      const { moved: _m, ended: _e, ...data } = row.data || {};
+      if (t.moved) data.moved = t.moved;
+      if (t.ended) data.ended = t.ended;
+      if (t.alts) data.alts = t.alts;
+      out.push({ ...row, data, published: false });
+    }
+  }
+  await upsert(out);
+}
+
 async function main() {
   const products = await fetchAllProducts();
   const blog = blogProductIds();
@@ -304,7 +390,7 @@ async function main() {
       if (c === pg || c.wave > Math.max(pg.wave, PUBLISH_WAVE)) continue;
       if (brands.has(c.data.brand) && alts.length < 2) continue;
       brands.add(c.data.brand);
-      alts.push({ id: c.product_id, name: c.name, price: c.data.price, rating: c.data.rating, reviews: c.review_count, score: c.score, img: c.data.imgs[0] || null });
+      alts.push(altOf(c));
     }
     pg.data.alts = alts;
     pg.published = pg.wave <= PUBLISH_WAVE;
@@ -325,21 +411,10 @@ async function main() {
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, 'cats.json'), JSON.stringify({ builtAt: new Date().toISOString(), total: pages.filter((x) => x.published).length, tree }));
 
-  if (DRY) { console.log('DRY — DB 쓰지 않음'); console.log(JSON.stringify(pages.find((x) => x.wave === 1)?.data, null, 1).slice(0, 3000)); return; }
-  await upsert(pages);
-  // 이번 실행에서 빠진 상품(판매 종료·블로그로 이동) 은 비공개로
-  const ids = new Set(pages.map((x) => x.product_id));
-  const stale = [];
-  for (let from = 0; ; from += 1000) {
-    const r = await fetch(`${SB}/rest/v1/product_pages?select=product_id&published=eq.true&order=product_id`, { headers: { ...H, Range: `${from}-${from + 999}` } });
-    const rows = await r.json();
-    for (const x of rows) if (!ids.has(x.product_id)) stale.push(x.product_id);
-    if (rows.length < 1000) break;
-  }
-  for (let i = 0; i < stale.length; i += 200) {
-    await fetch(`${SB}/rest/v1/product_pages?product_id=in.(${stale.slice(i, i + 200).join(',')})`, { method: 'PATCH', headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify({ published: false }) });
-  }
-  console.log(`비공개 전환(판매 종료 등) ${stale.length}`);
+  // --dry 는 빠진 상품 정리도 읽기만 하고 몇 행을 쓸지 센다(retire 안에서 쓰기 전에 멈춤)
+  if (DRY) { console.log('DRY — DB 쓰지 않음'); console.log(JSON.stringify(pages.find((x) => x.wave === 1)?.data, null, 1).slice(0, 3000)); }
+  else await upsert(pages);
+  await retire(pages, products, blog, byCat);
 }
 
 if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/')}` || process.argv[1]?.endsWith('build_product_pages.mjs')) {
