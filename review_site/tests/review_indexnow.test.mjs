@@ -1,8 +1,8 @@
-// review IndexNow 제출 테스트 (OPS-15). 실행: node --test tests/review_indexnow.test.mjs
+// review IndexNow 제출 테스트 (OPS-15). 실행: node --test review_site/tests/review_indexnow.test.mjs
 //   가짜 fetch 만 쓴다 — 네트워크·DB 접속 없음.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sinceFilter, pageUrls, batches, run } from '../review_site/scripts/indexnow.mjs';
+import { sinceFilter, pageUrls, batches, run } from '../scripts/indexnow.mjs';
 
 const KEY = 'k'.repeat(32);
 const HOME = 'https://review.shopping-log.com/';
