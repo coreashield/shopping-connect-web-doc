@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isProductPhoto } from '../../scripts/lib/product_photo.mjs';
+import { isNaverLink } from '../lib/affiliate.js';
 import { loadHistory, appendToday, saveHistory, kstToday, readPairFromHead } from '../../scripts/lib/price_history.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -47,7 +48,11 @@ async function fetchAllProducts() {
     out.push(...rows);
     if (rows.length < 1000) break;
   }
-  return out;
+  // 12/16 REV-FUNNEL(PM 승인): 네이버 링크가 아닌 상품(toss_* 124개)은 /p/ 가 404, /go/ 가 홈이라 페이지를 만들지 않는다.
+  //   이미 만든 행은 아래 retire() 가 비공개로 돌린다. products 테이블은 그대로 둔다.
+  const ok = out.filter((p) => isNaverLink(p.affiliate_link));
+  if (ok.length < out.length) console.log(`네이버 링크가 아니라 제외 ${out.length - ok.length}`);
+  return ok;
 }
 
 // 12/13 REV-07(PM 결재 B): 글이 있는 상품 번호 → 그 글 주소. 리뷰에서 빠진 상품의 /p/ 를 404 대신 글로 301 보내는 데 쓴다.
