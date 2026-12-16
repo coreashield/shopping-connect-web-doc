@@ -48,9 +48,16 @@ export function belongsHere(category?: string, pubDate?: Date): boolean {
 }
 
 /** getCollection('blog') 대체 — 호스트 필터 적용 */
-export async function getPosts(): Promise<CollectionEntry<'blog'>[]> {
+//   12/17 OPS-22: getCollection 은 부를 때마다 저장소의 모든 글(약 1.2만 개)을 복제한다. 글 페이지마다 불러 빌드가 36~40분으로 늘었다
+//   → 빌드 한 번에 한 번만 읽는다. 부르는 쪽이 제자리 정렬을 하므로 배열은 매번 새로 준다(글 객체는 공유 — 고치지 말 것). 개발 서버는 글 수정이 바로 보이게 매번 읽는다.
+let postsPromise: Promise<CollectionEntry<'blog'>[]> | null = null;
+async function loadPosts(): Promise<CollectionEntry<'blog'>[]> {
 	const all = await getCollection('blog');
 	return all.filter((p) => belongsHere(p.data.category, p.data.pubDate));
+}
+export async function getPosts(): Promise<CollectionEntry<'blog'>[]> {
+	if (import.meta.env.DEV) return loadPosts();
+	return [...(await (postsPromise ??= loadPosts()))];
 }
 
 /** 본체에서 서브도메인으로 옮겨간 글의 새 URL (없으면 null) — 날짜 기준 분리 사이트는 옛 글을 옮기지 않으므로 제외 */
