@@ -4,6 +4,7 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { topCategory } from './categories';
 import { cleanGuideData, guideCleanOn } from './guide-clean.mjs';
+import saleRestore from '../data/sale_restore.json';
 
 // categories: 이 호스트의 대분류. SITE_CATEGORY env 는 이 값을 쉼표로 이은 문자열이다.
 // since(YYYY-MM-DD): 이 날짜 이후 쓴 글만 이 호스트로 간다. 그 전 글은 색인·노출을 지키려고 본체에 그대로 둔다(301 없음).
@@ -47,10 +48,18 @@ export function belongsHere(category?: string, pubDate?: Date): boolean {
 	return SITE_CATEGORY ? owner === CURRENT_SUB && owner !== null : owner === null;
 }
 
-/** getCollection('blog') 대체 — 호스트 필터 적용 */
+/** getCollection('blog') 대체 — 호스트 필터 적용.
+ *  12/7~8 MKT-14 (PM 조건부 승인 B, ORG 9절-아): src/data/sale_restore.json 의 글(본·digital·food 418개)은 saleStatus "discontinued" 를 on_sale 로 본다.
+ *  가격 동기화가 smartstore 상품을 brand.naver.com 주소로 열어(app tools/web_doc_price_sync.js:213) 404 를 받고 판매 종료를 붙였지만 DB 는 ON·제휴 링크가 있는 글이다.
+ *  프론트매터는 그대로 둔다 — 가격 동기화 직접 확인은 discontinued 글을 다시 열지 않고(같은 파일 :198), 렌더는 프론트매터와 상관없이 이 목록을 따르므로
+ *  가격 동기화가 무엇을 쓰든 이 글들에 판매 종료가 다시 보이지 않는다. 가격은 1단계 DB 동기화가 계속 갱신한다.
+ *  본문 구매 링크는 remark-discontinued, 사이트맵 소프트 404 는 astro.config.mjs 가 같은 목록으로 판단한다. 되돌리기: revert PR(또는 ids 비우기). */
+const SALE_RESTORE = new Set<string>((saleRestore as { ids?: string[] }).ids || []);
 export async function getPosts(): Promise<CollectionEntry<'blog'>[]> {
 	const all = await getCollection('blog');
-	return all.filter((p) => belongsHere(p.data.category, p.data.pubDate));
+	return all
+		.filter((p) => belongsHere(p.data.category, p.data.pubDate))
+		.map((p) => (p.data.saleStatus === 'discontinued' && SALE_RESTORE.has(p.id) ? { ...p, data: { ...p.data, saleStatus: 'on_sale' as const } } : p));
 }
 
 /** 본체에서 서브도메인으로 옮겨간 글의 새 URL (없으면 null) — 날짜 기준 분리 사이트는 옛 글을 옮기지 않으므로 제외 */
