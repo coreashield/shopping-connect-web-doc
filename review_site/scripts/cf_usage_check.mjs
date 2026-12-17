@@ -7,9 +7,14 @@
 //   env: CLOUDFLARE_*(packages/.env), TELEGRAM_TOKEN_REPORT|TELEGRAM_TOKEN, TELEGRAM_CHAT_ID (라이브 클론 .env)
 //   12/16 CF-ALERT: 9만 한 단계 → 6만·8만. 12/5 는 9만 알림이 한도를 넘긴 뒤(119,825)에야 나갔다.
 //     라이브 클론이 E: 로 바뀌어 F: 만 읽던 텔레그램 설정을 못 찾던 것도 고침.
+//   12/17 OPS-24: 경보 5회 연속 발송 실패 → 연결 대기 2초, 연결 실패만 최대 3회 시도, 실패 사유를 .cf_usage_error.log 에 남김.
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+
+// Node 22 는 주소 하나에 0.25초만 기다린다. 이 PC 의 텔레그램 연결은 0.25~0.28초라 절반쯤 실패했다(12/17).
+net.setDefaultAutoSelectFamilyAttemptTimeout(2000);
 
 export const LIMIT = 100000;
 export const LEVELS = [{ at: 60000, name: '주의', icon: '⚠️' }, { at: 80000, name: '긴급', icon: '🚨' }];
@@ -49,7 +54,42 @@ export function buildMessage({ total, by, level, cause }) {
 }
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+export const ERROR_LOG = path.join(HERE, '.cf_usage_error.log');
 export const flagFile = (day, at, dir = HERE) => path.join(dir, `.cf_usage_alerted_${day}_${at}`);
+
+// 연결조차 안 된 실패. 이때만 다시 보낸다 — 연결된 뒤 끊기면 이미 전달됐을 수 있어 같은 경보가 두 번 간다.
+const CONNECT_FAIL = new Set(['ETIMEDOUT', 'ENETUNREACH', 'EHOSTUNREACH', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT']);
+
+export async function sendTelegram({ token, chat, text }, { fetchFn = fetch, waitMs = 2000, tries = 3 } = {}) {
+	for (let i = 1; ; i++) {
+		try {
+			const r = await fetchFn(`https://api.telegram.org/bot${token}/sendMessage`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ chat_id: chat, text }),
+			});
+			if (!r.ok) throw new Error(`텔레그램 실패 ${r.status}`);
+			return i;
+		} catch (e) {
+			if (i >= tries || !CONNECT_FAIL.has(e.cause?.code)) throw e;
+			await new Promise((ok) => setTimeout(ok, waitMs));
+		}
+	}
+}
+
+// 발송에 성공했을 때만 '보냄' 표시를 남긴다
+export async function sendAndMark({ day, mark, line, dir = HERE, ...msg }, opts) {
+	await sendTelegram(msg, opts);
+	for (const at of mark) fs.writeFileSync(flagFile(day, at, dir), line);
+}
+
+// 실패 사유 한 줄. 비밀값·주소·봇 토큰 모양은 지운다.
+export function errorLine(e, secrets = [], now = new Date()) {
+	let s = `${e.message}${e.cause ? ` (${e.cause.code ?? '코드 없음'}: ${e.cause.message ?? ''})` : ''}`;
+	for (const v of secrets) if (v) s = s.replaceAll(v, '[가림]');
+	s = s.replace(/https?:\/\/\S+/g, '[주소]').replace(/(bot)?\d{6,}:[\w-]{20,}/g, '[가림]').replace(/\s+/g, ' ').trim();
+	return `${now.toISOString()} ${s}`;
+}
 
 function loadEnv() {   // 필요한 값만 읽는다(이미 있는 환경변수가 우선)
 	for (const f of ENV_FILES) {
@@ -110,15 +150,15 @@ async function main() {
 		return;
 	}
 	if (!TG || !CHAT) throw new Error('텔레그램 설정 없음');
-	const tr = await fetch(`https://api.telegram.org/bot${TG}/sendMessage`, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ chat_id: CHAT, text: buildMessage({ total, by, level: alert.level, cause }) }),
-	});
-	if (!tr.ok) throw new Error(`텔레그램 실패 ${tr.status}`);
-	for (const at of alert.mark) fs.writeFileSync(flagFile(day, at), line);
+	await sendAndMark({ day, mark: alert.mark, line, token: TG, chat: CHAT, text: buildMessage({ total, by, level: alert.level, cause }) });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-	await main().catch((e) => { console.error(`[cf_usage] ${e.message}`); process.exitCode = 1; });
+	await main().catch((e) => {
+		const E = process.env;
+		const msg = errorLine(e, [E.TELEGRAM_TOKEN_REPORT, E.TELEGRAM_TOKEN, E.TELEGRAM_CHAT_ID, E.CLOUDFLARE_ANALYTICS_TOKEN, E.CLOUDFLARE_API_TOKEN, E.CLOUDFLARE_ACCOUNT_ID, E.CLOUDFLARE_ZONE_ID]);
+		console.error(`[cf_usage] ${msg}`);
+		process.exitCode = 1;
+		if (!process.argv.includes('--dry-run') && !process.argv.includes('--print')) fs.appendFileSync(ERROR_LOG, `${msg}\n`);
+	});
 }
