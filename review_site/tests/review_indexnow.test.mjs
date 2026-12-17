@@ -2,7 +2,7 @@
 //   가짜 fetch 만 쓴다 — 네트워크·DB 접속 없음.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sinceFilter, pageUrls, batches, run } from '../scripts/indexnow.mjs';
+import { sinceFilter, pageUrls, batches, run, vsUrls } from '../scripts/indexnow.mjs';
 
 const KEY = 'k'.repeat(32);
 const HOME = 'https://review.shopping-log.com/';
@@ -97,4 +97,12 @@ test('OPS-12 동작 유지: 네이버 실패·네트워크 오류는 1, api.inde
   const down = fake(1, { api: 'down' });
   assert.equal(await down.go(), 1);
   assert.equal(down.calls.post.length, 2);
+});
+
+test('비교 페이지는 새 상품 0건이어도 함께 보낸다', async () => {
+  const { calls } = fake(0); const post = [];
+  const fetchFn = async (u, o = {}) => { if (o.method === 'POST') { post.push(JSON.parse(o.body).urlList); return new Response(''); } return Response.json([]); };
+  assert.equal(await run({ argv: ['--since', '2026-12-18'], env: {}, key: KEY, extra: ['https://review.shopping-log.com/vs/1-2/'], fetchFn, log() {} }), 0);
+  assert.deepEqual(post, [['https://review.shopping-log.com/vs/1-2/'], ['https://review.shopping-log.com/vs/1-2/']]);
+  assert.deepEqual(vsUrls('없는파일'), []);
 });

@@ -43,12 +43,15 @@ async function fetchIds({ filter, env, fetchFn }) {
   }
 }
 
-/** 종료 코드를 돌려준다 */
-export async function run({ argv, env, key, fetchFn = fetch, log = console.log }) {
+// OPT-13 비교 페이지(build_vs.mjs 산출물). 서치어드바이저 수집 요청 목록에는 넣지 않는다 — IndexNow·사이트맵만.
+export const vsUrls = (file) => (fs.existsSync(file) ? Object.values(JSON.parse(fs.readFileSync(file, 'utf8'))).map((v) => `https://${HOST}${v.href}`) : []);
+
+/** 종료 코드를 돌려준다. extra = 상품 외에 함께 보낼 주소(비교 페이지) */
+export async function run({ argv, env, key, extra = [], fetchFn = fetch, log = console.log }) {
   const i = argv.indexOf('--since');
   const filter = i >= 0 ? sinceFilter(argv[i + 1]) : '';
   const dry = argv.includes('--dry-run');
-  const urls = pageUrls(await fetchIds({ filter, env, fetchFn }));
+  const urls = [...extra, ...pageUrls(await fetchIds({ filter, env, fetchFn }))];
   if (dry) log(`[dry-run] 조건: ${filter ? decodeURIComponent(filter.slice(1)) : '전체'} · 대상 ${urls.length}개`);
   if (!urls.length) { log('새 상품 0건, 제출 생략'); return 0; }
   const payload = (urlList) => ({ host: HOST, key, keyLocation: `https://${HOST}/${key}.txt`, urlList });
@@ -85,5 +88,5 @@ export async function run({ argv, env, key, fetchFn = fetch, log = console.log }
 const real = (p) => fs.realpathSync(p).toLowerCase();
 if (process.argv[1] && real(process.argv[1]) === real(fileURLToPath(import.meta.url))) {
   const key = fs.readFileSync(path.join(HERE, 'indexnow_key.txt'), 'utf8').trim();
-  process.exitCode = await run({ argv: process.argv.slice(2), env: process.env, key });
+  process.exitCode = await run({ argv: process.argv.slice(2), env: process.env, key, extra: vsUrls(path.join(HERE, '../public/_data/vs.json')) });
 }
