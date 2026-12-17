@@ -15,6 +15,8 @@ rem REV-06 (2026-12-12): price_history.json = append-only price history, same co
 if exist src\data\price_history.json git add src/data/price_history.json
 git diff --cached --quiet || (git commit -q -m "data: product_facts %DATE% [skip ci]" && git push -q origin main) >> "%LOG%" 2>&1
 cd /d D:\shopping_connect\web_doc\review_site
+rem OPT-13 /vs/ compare pages: static files, on failure yesterday's files stay (keep this line AFTER git pull)
+node --env-file=%ENVFILE% scripts\build_vs.mjs >> "%LOG%" 2>&1
 for /f "usebackq tokens=1,* delims==" %%a in (`findstr /b "CLOUDFLARE_API_TOKEN= CLOUDFLARE_ACCOUNT_ID=" "%ENVFILE%"`) do set "%%a=%%b"
 call npx wrangler pages deploy --branch main --commit-dirty=true >> "%LOG%" 2>&1
 node --env-file=%ENVFILE% scripts\indexnow.mjs --since %DATE:~0,4%-%DATE:~5,2%-%DATE:~8,2% >> "%LOG%" 2>&1
