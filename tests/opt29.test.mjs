@@ -76,3 +76,23 @@ test('④ @astrojs/compiler 변환 오류 0', async () => {
     assert.deepEqual(r.diagnostics.filter((d) => d.severity === 1), [], f);
   }
 });
+
+test('TASK-046 isTravel: 기본값 false 면 기존 /guide/ 출력에 사진·코스·특징 없음, /travel/compare/ 만 켬', async () => {
+  const s = read('src/layouts/GuidePost.astro');
+  assert.match(s, /isTravel = false \} = Astro\.props;/);
+  for (const k of ['pick-img', 'tbl-img']) assert.equal((s.match(new RegExp(`\\{isTravel && <img[^>]*class="${k}"`, 'g')) || []).length, 1, k);
+  assert.match(s, /\{hasSpec && <th>\{isTravel \? '코스·특징' : '규격'\}<\/th>\}/);
+  assert.equal((s.match(/코스·특징/g) || []).length, 2);              // 주석 1 + 조건부 머리 1 (무조건 출력 0)
+  assert.doesNotMatch(read('src/pages/guide/[...slug].astro'), /isTravel/);
+  assert.match(read('src/pages/travel/compare/[...slug].astro'), /isTravel=\{true\}/);
+  const r = await transform(s, { filename: 'GuidePost.astro' });
+  assert.equal(r.diagnostics.filter((d) => d.severity === 1).length, 0);
+});
+
+test('TASK-046 1호 글: 본문 중복 표 없음, 5개 상품 모두 spec·사진', () => {
+  const s = read('src/content/travel-guides/fukuoka-yufuin-beppu-bus-tour.md');
+  assert.equal((s.match(/^\|/gm) || []).length, 0);
+  const prods = JSON.parse(s.match(/^products: (.*)$/m)[1]);
+  assert.equal(prods.length, 5);
+  for (const p of prods) { assert.ok(p.spec); assert.match(p.image, /^https:\/\/shop-phinf\.pstatic\.net\//); assert.equal(p.status, 'ON'); }
+});

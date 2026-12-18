@@ -8,9 +8,9 @@ import { SITE_URL } from '../lib/site';
 import { AUTHOR_NODE, ORGANIZATION } from '../consts';
 
 type MoreLink = { href: string; title: string };
-// OPT-29: basePath·noindex 는 여행 비교 가이드(/travel/compare/)용. 기본값이면 기존 /guide/ 와 출력이 같다.
-type Props = CollectionEntry<'guides'>['data'] & { slug: string; moreGuides?: MoreLink[]; morePosts?: MoreLink[]; basePath?: string; noindex?: boolean };
-const { title, description, pubDate, updatedDate, category, query, related = [], heroImage, products, faq = [], slug, verdict, picks = [], priceCheckedAt, moreGuides = [], morePosts = [], basePath = '/guide/', noindex = false } = Astro.props;
+// OPT-29: basePath·noindex·isTravel 은 여행 비교 가이드(/travel/compare/)용(isTravel: 카드·표 상품 사진, 표 머리 '코스·특징'). 기본값이면 기존 /guide/ 와 출력이 같다.
+type Props = CollectionEntry<'guides'>['data'] & { slug: string; moreGuides?: MoreLink[]; morePosts?: MoreLink[]; basePath?: string; noindex?: boolean; isTravel?: boolean };
+const { title, description, pubDate, updatedDate, category, query, related = [], heroImage, products, faq = [], slug, verdict, picks = [], priceCheckedAt, moreGuides = [], morePosts = [], basePath = '/guide/', noindex = false, isTravel = false } = Astro.props;
 const url = `${SITE_URL}${basePath}${slug}/`;
 // pos: 어느 버튼에서 눌렀는지(pick/table/card) — functions/go 가 slug#pos 로 기록. 제휴 URL(u=)은 그대로.
 const buyHref = (p: any, pos = 'card') => `/go/${encodeURIComponent(p.productId)}?u=${encodeURIComponent(p.affiliateUrl)}&pos=${pos}`;
@@ -67,6 +67,8 @@ const disclosure = '이 글에는 제휴 링크가 포함되어 있으며, 구�
 			.pick-price { font-size: .9em; color: rgb(var(--gray)); margin-bottom: .4em; }
 			.pick a.buy { margin-top: auto; text-align: center; background: #03c75a; color: #fff; text-decoration: none; padding: .55em; border-radius: 6px; font-weight: 600; }
 			.table-note { font-size: .85em; color: rgb(var(--gray)); margin: -.4em 0 .6em; }
+			.pick-img { width: 100%; aspect-ratio: 16/10; object-fit: cover; border-radius: 6px; }
+			.tbl-img { object-fit: cover; border-radius: 5px; vertical-align: middle; margin-right: .4em; }
 			.ctable-wrap { overflow-x: auto; margin: 0 0 2em; }
 			.ctable { border-collapse: collapse; font-size: .9em; min-width: 560px; width: 100%; }
 			.ctable th, .ctable td { border: 1px solid rgb(var(--gray-light)); padding: .45em .55em; vertical-align: middle; }
@@ -102,6 +104,7 @@ const disclosure = '이 글에는 제휴 링크가 포함되어 있으며, 구�
 							<section class="picks" aria-label="상황별 추천">
 								{pickRows.map(({ pick, p }) => (
 									<div class="pick">
+										{isTravel && <img src={p.image} alt={p.name} loading="lazy" class="pick-img" />}
 										<div class="pick-label">{pick.label}</div>
 										<div class="pick-name">{p.name}</div>
 										<div class="pick-reason">{pick.reason}</div>
@@ -115,11 +118,11 @@ const disclosure = '이 글에는 제휴 링크가 포함되어 있으며, 구�
 						<p class="table-note">{hasUnit ? `${unitLabelAll}당 가격이 낮은 순` : '가격이 낮은 순'} · 가격은 {checkedLabel} 판매처 표시 기준(배송비 별도일 수 있음)</p>
 						<div class="ctable-wrap">
 							<table class="ctable">
-								<thead><tr><th>상품</th><th>가격</th>{hasUnit && <th>{unitLabelAll}당</th>}{hasSpec && <th>규격</th>}<th>판매처 평점</th><th></th></tr></thead>
+								<thead><tr><th>상품</th><th>가격</th>{hasUnit && <th>{unitLabelAll}당</th>}{hasSpec && <th>{isTravel ? '코스·특징' : '규격'}</th>}<th>판매처 평점</th><th></th></tr></thead>
 								<tbody>
 									{tableRows.map((p) => (
 										<tr id={`p${products.indexOf(p) + 1}`}>
-											<td class="tname">{p.name}</td>
+											<td class="tname">{isTravel && <img src={p.image} alt="" loading="lazy" width="56" height="44" class="tbl-img" />}{p.name}</td>
 											<td class="num">{p.price.toLocaleString('ko-KR')}원</td>
 											{hasUnit && <td class="num">{p.unitPrice ? `${p.unitPrice.toLocaleString('ko-KR')}원` : '-'}</td>}
 											{hasSpec && <td>{p.spec || '-'}</td>}

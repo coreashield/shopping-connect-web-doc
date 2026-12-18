@@ -15,4 +15,4 @@ const { Content } = await render(guide);
 const noindex = travelCompareNoindex(guide.data.products);
 ---
 
-<GuidePost {...(guide.data as any)} slug={guide.id} basePath={TRAVEL_COMPARE_BASE} noindex={noindex}><Content /></GuidePost>
+<GuidePost {...(guide.data as any)} slug={guide.id} basePath={TRAVEL_COMPARE_BASE} noindex={noindex} isTravel={true}><Content /></GuidePost>
