@@ -2,7 +2,8 @@ import type { APIRoute } from 'astro';
 import { getGuides, getPosts, getTravel } from '../lib/site';
 import { isPruned } from '../lib/pruned';
 import { categoryList, topicHubs } from '../lib/categories';
-import { isGoogleIndexable } from '../lib/google-index';
+import { isGoogleIndexable, GOOGLE_CORE_GUIDES } from '../lib/google-index';
+import { googleSitemapPaths, GOOGLE_CORE_ON } from '../lib/google-core.mjs';
 import { comparePrimary, pidOf } from '../lib/canonical';
 import { SITE_URL } from '../consts';
 import { SITE_CATEGORY } from '../lib/site';
@@ -16,6 +17,8 @@ import market from '../data/market_reports.json';
 //   네이버 노출 많은 글 → 먼저 쓴 글)이다. 10/5 에 대표 규칙이 "최신 글"에서 바뀌었는데 이 사이트맵만 최신 글을 싣고 있어,
 //   제출한 URL 의 canonical 이 다른 글을 가리키는 충돌이 났다(2026-10-08 조사: 구글 사이트맵 글 1,891개 중 약 559개).
 //   canonical 이 가리키는 대표 글이 구글 noindex 면 그 상품은 사이트맵에서 뺀다(대표가 색인 불가인 글을 제출하지 않는다).
+//   12/18 OPT-25: 마지막에 핵심 페이지(src/lib/google-core.mjs)만 남긴다 → 글·분류·토픽·비핵심 가이드는 빠진다.
+//     robots noindex 글(판매 종료+노출 0 등)이 섞이던 문제(TASK-001, 15개)도 /blog/ 가 통째로 빠지며 사라진다.
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const day = (d?: Date) => (d ? d.toISOString().slice(0, 10) : undefined);
 
@@ -28,8 +31,8 @@ export const GET: APIRoute = async () => {
 		if (!primary.has(k)) primary.set(k, p);
 	}
 
-	const entries: { loc: string; lastmod?: string }[] = [];
-	const add = (path: string, lastmod?: string) => entries.push({ loc: new URL(path, SITE_URL).href, lastmod });
+	let entries: { path: string; loc: string; lastmod?: string }[] = [];
+	const add = (path: string, lastmod?: string) => entries.push({ path, loc: new URL(path, SITE_URL).href, lastmod });
 
 	add('/');
 	add('/blog/');
@@ -50,9 +53,10 @@ export const GET: APIRoute = async () => {
 	}
 	for (const p of primary.values()) {
 		const url = new URL(`/blog/${p.id}/`, SITE_URL).href;
-		if (!isPruned(p.id) && isGoogleIndexable(url, p.body)) entries.push({ loc: url, lastmod: day(contentModified(p.data) ?? p.data.pubDate) });   // 12/12 REV-01: 본문을 다시 쓴 날 또는 발행일(가격 확인만으로는 안 움직인다)
+		if (!isPruned(p.id) && isGoogleIndexable(url, p.body)) entries.push({ path: `/blog/${p.id}/`, loc: url, lastmod: day(contentModified(p.data) ?? p.data.pubDate) });   // 12/12 REV-01: 본문을 다시 쓴 날 또는 발행일(가격 확인만으로는 안 움직인다)
 	}
 
+	if (GOOGLE_CORE_ON) entries = googleSitemapPaths(entries, GOOGLE_CORE_GUIDES);
 	const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
 		+ entries.map((e) => `<url><loc>${esc(e.loc)}</loc>${e.lastmod ? `<lastmod>${e.lastmod}</lastmod>` : ''}</url>`).join('\n')
 		+ '\n</urlset>\n';

@@ -5,6 +5,7 @@ import '../styles/global.css';
 import type { ImageMetadata } from 'astro';
 import FallbackImage from '../assets/blog-placeholder-1.jpg';
 import { SITE_TITLE } from '../consts';
+import { googleMeta } from '../lib/google-index';
 import { NAVER_SITE_VERIFICATION, GOOGLE_SITE_VERIFICATION, ADSENSE_CLIENT } from '../lib/site';
 import { Font } from 'astro:assets';
 
@@ -63,7 +64,7 @@ const ogImage = imageUrl ?? new URL(image.src, Astro.url).href;
 <!-- Canonical URL -->
 <link rel="canonical" href={canonicalURL} />
 {noindex && <meta name="robots" content="noindex, follow" />}
-{!noindex && googleNoindex && <meta name="googlebot" content="noindex, follow" />}
+{googleMeta(Astro.url.pathname, noindex, googleNoindex).googlebotNoindex && <meta name="googlebot" content="noindex, follow" />}{/* 12/18 OPT-25: 핵심 페이지가 아니면 구글에만 noindex. robots 메타는 위 줄 그대로 */}
 
 <!-- Primary Meta Tags -->
 <title>{title}</title>
