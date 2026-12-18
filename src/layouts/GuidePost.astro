@@ -6,10 +6,17 @@ import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 import { SITE_URL } from '../lib/site';
 import { AUTHOR_NODE, ORGANIZATION } from '../consts';
+import { applyGuidePrices, sortTableRows } from '../lib/guide-prices.mjs';
+import guidePrices from '../data/guide_prices.json';
 
 type MoreLink = { href: string; title: string };
 type Props = CollectionEntry<'guides'>['data'] & { slug: string; moreGuides?: MoreLink[]; morePosts?: MoreLink[] };
-const { title, description, pubDate, updatedDate, category, query, related = [], heroImage, products, faq = [], slug, verdict, picks = [], priceCheckedAt, moreGuides = [], morePosts = [] } = Astro.props;
+const { title, description, pubDate, updatedDate, category, query, related = [], heroImage, products: rawProducts, faq = [], slug, verdict, picks: rawPicks = [], priceCheckedAt: rawChecked, moreGuides = [], morePosts = [] } = Astro.props;
+// 12/18 OPT-23: 가격·판매 상태를 src/data/guide_prices.json 으로 덮어쓴다(비었으면 그대로). BLOCKED 는 빼고, OFF 는 판매 종료 표시
+const gp = applyGuidePrices({ products: rawProducts, picks: rawPicks, priceCheckedAt: rawChecked }, guidePrices as any);
+const products: any[] = gp.products;
+const picks: any[] = gp.picks;
+const priceCheckedAt = gp.priceCheckedAt;
 const url = `${SITE_URL}/guide/${slug}/`;
 // pos: 어느 버튼에서 눌렀는지(pick/table/card) — functions/go 가 slug#pos 로 기록. 제휴 URL(u=)은 그대로.
 const buyHref = (p: any, pos = 'card') => `/go/${encodeURIComponent(p.productId)}?u=${encodeURIComponent(p.affiliateUrl)}&pos=${pos}`;
@@ -23,7 +30,7 @@ const hasUnit = products.filter((p: any) => p.unitPrice).length >= 2;
 const unitLabelAll = (products.find((p: any) => p.unitLabel) as any)?.unitLabel || '1개';
 const hasSpec = products.some((p: any) => p.spec);
 const unitText = (p: any) => (p.unitPrice ? `${p.unitLabel || '1개'}당 ${p.unitPrice.toLocaleString('ko-KR')}원` : '');
-const tableRows = [...products].sort((a: any, b: any) => (hasUnit ? (a.unitPrice || Infinity) - (b.unitPrice || Infinity) : a.price - b.price));
+const tableRows = sortTableRows(products, hasUnit);   // 판매 종료는 맨 아래(그 밖 순서는 전과 같다)
 const checked = priceCheckedAt || pubDate.toISOString().slice(0, 10);
 const checkedLabel = `${Number(checked.slice(5, 7))}월 ${Number(checked.slice(8, 10))}일`;
 const won = (n: number) => `${Math.round(n / 10000)}만원대`;
@@ -53,6 +60,9 @@ const disclosure = '이 글에는 제휴 링크가 포함되어 있으며, 구�
 			.card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
 			.card .name { font-weight: 600; margin: .6em 0 .3em; font-size: .95em; line-height: 1.35; }
 			.card .sub { color: rgb(var(--gray)); font-size: .85em; margin-bottom: .6em; }
+			.soldout { display: inline-block; color: rgb(var(--gray)); font-size: .85em; font-weight: 600; padding: .3em .5em; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; text-align: center; }
+			.card .soldout { margin-top: auto; padding: .55em; }
+			.price-note { font-size: .85em; color: rgb(var(--gray)); margin: -.6em 0 1.2em; }
 			.card a.buy { margin-top: auto; text-align: center; background: #03c75a; color: #fff; text-decoration: none; padding: .55em; border-radius: 6px; font-weight: 600; }
 			.body table { display: block; overflow-x: auto; border-collapse: collapse; font-size: .92em; }
 			.body th, .body td { border: 1px solid rgb(var(--gray-light)); padding: .45em .6em; vertical-align: top; }
@@ -97,6 +107,7 @@ const disclosure = '이 글에는 제휴 링크가 포함되어 있으며, 구�
 				{isNew && (
 					<>
 						<section class="verdict" aria-label="결론"><p>{verdict}</p></section>
+						{gp.changed && <p class="price-note">※ 아래 비교표와 카드의 가격·판매 상태는 {checkedLabel} 기준 최신 정보입니다.</p>}
 						{pickRows.length > 0 && (
 							<section class="picks" aria-label="상황별 추천">
 								{pickRows.map(({ pick, p }) => (
@@ -123,7 +134,7 @@ const disclosure = '이 글에는 제휴 링크가 포함되어 있으며, 구�
 											{hasUnit && <td class="num">{p.unitPrice ? `${p.unitPrice.toLocaleString('ko-KR')}원` : '-'}</td>}
 											{hasSpec && <td>{p.spec || '-'}</td>}
 											<td class="num">{p.rating && !Number.isInteger(p.rating) ? `${p.rating.toFixed(1)}${p.reviewCount ? ` (${p.reviewCount.toLocaleString('ko-KR')})` : ''}` : '-'}</td>
-											<td><a class="tbuy" href={buyHref(p, 'table')} rel="nofollow sponsored noopener" target="_blank">가격 보기</a></td>
+											<td>{p.discontinued ? <span class="soldout">판매 종료</span> : <a class="tbuy" href={buyHref(p, 'table')} rel="nofollow sponsored noopener" target="_blank">가격 보기</a>}</td>
 										</tr>
 									))}
 								</tbody>
@@ -137,7 +148,7 @@ const disclosure = '이 글에는 제휴 링크가 포함되어 있으며, 구�
 							<img src={p.image} alt={p.name} loading="lazy" decoding="async" width="300" height="300" />
 							<div class="name">{p.name}</div>
 							<div class="sub">{won(p.price)}{p.rating ? ` · 평점 ${p.rating}` : ''}{p.reviewCount ? ` · 리뷰 ${p.reviewCount.toLocaleString()}` : ''}</div>
-							<a class="buy" href={buyHref(p, 'card')} rel="nofollow sponsored noopener" target="_blank">가격·옵션 보기</a>
+							{p.discontinued ? <span class="soldout">판매 종료</span> : <a class="buy" href={buyHref(p, 'card')} rel="nofollow sponsored noopener" target="_blank">가격·옵션 보기</a>}
 						</div>
 					))}
 				</section>}
