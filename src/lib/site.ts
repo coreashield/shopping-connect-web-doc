@@ -79,6 +79,13 @@ export async function getGuides(): Promise<CollectionEntry<'guides'>[]> {
 }
 
 /** 여행 커넥트 패키지 — 본체 사이트에만 노출(서브도메인은 카테고리 전용이라 제외) */
+/** OPT-29: 여행 비교 가이드(/travel/compare/) — 여행 섹션과 같이 본체 사이트에만. 최신순 */
+export async function getTravelGuides(): Promise<CollectionEntry<'travel-guides'>[]> {
+	if (SITE_CATEGORY) return [];
+	const all = await getCollection('travel-guides');
+	return all.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+}
+
 export async function getTravel(): Promise<CollectionEntry<'travel'>[]> {
 	if (SITE_CATEGORY) return [];
 	const all = await getCollection('travel');

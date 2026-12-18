@@ -14,7 +14,7 @@ departureDate: "2026-10-27"
 returnDate: "2026-11-05"
 airline: "대한항공 KE913"
 departureAirport: "인천"
-status: "confirmed"
+status: "sold_out"
 highlights:
   - "출발 확정 상품 — 최소 인원 미달 취소 없음"
   - "대한항공 직항, 마드리드 인 리스본 아웃"
