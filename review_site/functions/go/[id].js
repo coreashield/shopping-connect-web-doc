@@ -2,11 +2,11 @@
 //   봇·데이터센터 판정은 shopping-log 본체 functions/go/[id].js 와 같은 기준(바꾸면 둘 다 고친다).
 //   클릭은 web_doc_clicks 에 channel='review' / 'review_blocked:<사유>' 로 기록.
 import { sb } from '../../lib/db.js';
+import { isNaverLink } from '../../lib/affiliate.js';
 
 const DC_IP = [/^43\.(12[89]|1[3-8]\d|19[01])\./, /^101\.3[2-9]\./, /^129\.226\./, /^150\.109\./, /^49\.51\./];
 const BOT_UA = [/iPhone OS 13_2_3/, /^curl\//i, /bot|spider|crawl|headless|python|wget|scrapy|httpclient|okhttp|go-http/i];
 const DC_ASN = new Set([132203, 45090, 45102, 37963, 16509, 14618, 396982, 8075, 14061, 16276, 24940, 31898, 63949, 20473, 51167, 9009, 136907]);
-const ALLOWED = [/^naver\.me$/, /^([a-z0-9-]+\.)*naver\.com$/];
 
 function blockReason({ ua, ip, asn, country }) {
   if (!ua) return 'no_ua';
@@ -19,23 +19,37 @@ function blockReason({ ua, ip, asn, country }) {
 
 const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// 12/16 REV-FUNNEL(PM 승인): DB 순간 오류도 bad_dest 로 홈에 보내던 것 → 한 번 더 읽는다.
+async function findRow(env, id) {
+  const q = `product_pages?product_id=eq.${id}&select=published,affiliate_link,moved:data->>moved,ended:data->>ended&limit=1`;
+  try { return (await sb(env, q))[0] || null; } catch (e) { /* 아래에서 한 번 더 */ }
+  await new Promise((r) => setTimeout(r, 150));
+  return (await sb(env, q))[0] || null;
+}
+
+// 보낼 곳을 정한다.
+//   공개 상품, 글로 옮긴 상품(data.moved) → 제휴링크 / 판매 링크를 내린 상품(data.ended), DB 오류 → 상품 페이지(대안·안내) / 그 밖 → 홈
+async function resolveDest(env, id) {
+  if (!id) return { fail: 'bad_dest' };
+  let row;
+  try { row = await findRow(env, id); } catch (e) { return { fail: 'db_error', page: true }; }
+  if (row && (row.published || row.moved) && isNaverLink(row.affiliate_link)) return { dest: row.affiliate_link };
+  if (row && !row.published && row.ended) return { fail: 'ended', page: true };
+  return { fail: 'bad_dest' };
+}
+
 export async function onRequestGet(context) {
   const { request, params, env } = context;
   const url = new URL(request.url);
   const home = `${url.origin}/`;
   const id = String(params.id || '').replace(/[^\d]/g, '');
-  let dest = null;
-  try {
-    const rows = id ? await sb(env, `product_pages?product_id=eq.${id}&published=eq.true&select=affiliate_link&limit=1`) : [];
-    const link = rows[0]?.affiliate_link;
-    if (link && ALLOWED.some((re) => re.test(new URL(link).hostname))) dest = link;
-  } catch (e) { /* DB 장애 → 홈 */ }
+  const { dest, fail, page } = await resolveDest(env, id);
 
   const ua = request.headers.get('user-agent') || '';
   const ip = request.headers.get('cf-connecting-ip') || null;
   const country = request.headers.get('cf-ipcountry') || null;
   const asn = request.cf?.asn ? Number(request.cf.asn) : null;
-  const reason = !dest ? 'bad_dest' : blockReason({ ua, ip, asn, country });
+  const reason = fail || blockReason({ ua, ip, asn, country });
 
   const referer = request.headers.get('referer') || null;
   let slug = null;
@@ -61,5 +75,5 @@ export async function onRequestGet(context) {
 <button id="go" data-dest="${esc(dest)}">판매 페이지 열기</button><p><a href="${home}">돌아가기</a></p>
 <script>document.getElementById('go').onclick=function(){location.href=this.dataset.dest}</script></body></html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8', ...noStore } });
   }
-  return new Response(null, { status: 302, headers: { Location: reason ? home : dest, ...noStore } });
+  return new Response(null, { status: 302, headers: { Location: !reason ? dest : page ? `${home}p/${id}/` : home, ...noStore } });
 }

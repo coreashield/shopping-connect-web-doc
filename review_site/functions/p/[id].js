@@ -7,11 +7,27 @@ import { layout, esc, won, fmtN, img, stars, scoreRing, breadcrumbLd, notFound, 
 
 const PART_LABEL = { rating: ['평점', 40], reviews: ['리뷰 수', 25], price: ['같은 분류 가격', 20], attrs: ['리뷰 항목 만족', 15] };
 
+// 12/16 REV-FUNNEL: 다른 주소로 보낼 때 유입 표시(utm)를 잃지 않게 붙인다. 허용 글자가 아니거나 긴 값은 버린다.
+export function withUtm(to, params) {
+  const u = new URL(to);
+  for (const k of ['utm_source', 'utm_medium', 'utm_campaign']) {
+    const v = params.get(k);
+    if (v && /^[a-z0-9._-]{1,60}$/i.test(v)) u.searchParams.set(k, v);
+  }
+  return u.href;
+}
+
+// 12/16 REV-FUNNEL: HEAD 는 받는 함수가 없어 404 였다 → GET 과 같은 상태·헤더에 본문만 비운다.
+export async function onRequestHead(context) {
+  const res = await onRequestGet(context);
+  return new Response(null, { status: res.status, headers: res.headers });
+}
+
 export async function onRequestGet(context) {
   const { params, env, request } = context;
   const id = String(params.id || '').replace(/[^\d]/g, '');
   const url = new URL(request.url);
-  if (!url.pathname.endsWith('/')) return Response.redirect(`${url.origin}/p/${id}/`, 301);
+  if (!url.pathname.endsWith('/')) return Response.redirect(withUtm(`${url.origin}/p/${id}/`, url.searchParams), 301);
   return cached(context, async () => {
     const row = id ? await getPage(env, id) : null;
     if (!row) return notFound(env);
@@ -19,7 +35,7 @@ export async function onRequestGet(context) {
     // 12/13 REV-07(PM 결재 B): 비공개 행 — 예전에는 전부 404 였다(수집 요청한 2,527개 중 329개가 404, 서치어드바이저 접근 불가 444).
     //   표시는 빌드(scripts/build_product_pages.mjs)가 data 안에 남긴다. 표시 없는 비공개 행(공개 전 물결·분류 태그 상품)은 그대로 404.
     const to = String(row.data?.moved || '');
-    if (MOVED_OK.test(to)) return movedTo(to);
+    if (MOVED_OK.test(to)) return movedTo(withUtm(to, url.searchParams));
     if (row.data?.ended) return html(renderEnded(row, env));
     return notFound(env);
   });
