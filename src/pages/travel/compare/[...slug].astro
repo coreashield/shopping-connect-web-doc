@@ -1,0 +1,18 @@
+---
+// OPT-29 (2026-12-18, TASK-042) 여행 비교 가이드 — /travel/compare/<slug>/ (본체 사이트에만).
+//   레이아웃은 GuidePost 재사용(basePath 만 다름). 판매 중 상품이 3개 미만이면 noindex, follow.
+//   /travel/ 는 OPT-25 구글 핵심 허용 경로(CORE_PREFIXES)라 별도 설정 없이 구글 색인 대상이 된다.
+import { render } from 'astro:content';
+import GuidePost from '../../../layouts/GuidePost.astro';
+import { getTravelGuides } from '../../../lib/site';
+import { travelCompareNoindex, TRAVEL_COMPARE_BASE } from '../../../lib/travel-compare.mjs';
+export async function getStaticPaths() {
+	const guides = await getTravelGuides();
+	return guides.map((g) => ({ params: { slug: g.id }, props: g }));
+}
+const guide = Astro.props;
+const { Content } = await render(guide);
+const noindex = travelCompareNoindex(guide.data.products);
+---
+
+<GuidePost {...(guide.data as any)} slug={guide.id} basePath={TRAVEL_COMPARE_BASE} noindex={noindex} isTravel={true}><Content /></GuidePost>
