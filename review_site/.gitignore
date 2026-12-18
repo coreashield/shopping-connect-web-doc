@@ -11,3 +11,4 @@ sa_crawl.log
 gsc_urls.json
 gsc.log
 .cf_usage_error.log
+public/rss.xml
