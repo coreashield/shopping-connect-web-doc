@@ -9,6 +9,13 @@
 //   ② 새 형식 글: 본문에 "(YYYY.M월 판매 페이지 기준)" 표기가 있는 글 — 9/28 서술체 발행분과 --refresh 로 다시 쓴 글
 //   글이 다시 쓰기로 새 형식이 되면 자동으로 ② 에 들어가 풀린다.
 import indexed from '../data/google_indexed.json';
+import core from '../data/google_core.json';
+import { isGoogleCorePath, googleMetaFor, normGuideId } from './google-core.mjs';
+
+// 12/18 OPT-25: 위 규칙(글별)에 더해 구글에는 핵심 페이지만 남긴다 — src/lib/google-core.mjs 머리말 참고
+export const GOOGLE_CORE_GUIDES = new Set<string>((core.guides as string[]).map(normGuideId));
+export const isGoogleCore = (pathname: string): boolean => isGoogleCorePath(pathname, GOOGLE_CORE_GUIDES);
+export const googleMeta = (pathname: string, noindex: boolean, googleNoindex: boolean) => googleMetaFor({ pathname, noindex, googleNoindex, guides: GOOGLE_CORE_GUIDES });
 
 const INDEXED = new Set<string>(indexed.urls);
 const NEW_FORMAT = /판매 페이지 기준\)/;

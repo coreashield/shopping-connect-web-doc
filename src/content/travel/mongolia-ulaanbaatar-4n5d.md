@@ -13,7 +13,7 @@ nights: "4박 5일"
 departureDate: "2026-09-18"
 airline: "대한항공 KE2041"
 departureAirport: "인천"
-status: "urgent"
+status: "sold_out"
 highlights:
   - "쇼핑과 선택 관광 없음"
   - "현대식 게르 2인 1실 숙박"

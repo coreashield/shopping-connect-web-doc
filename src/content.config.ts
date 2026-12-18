@@ -110,4 +110,19 @@ const travel = defineCollection({
 	}),
 });
 
-export const collections = { blog, guides, travel };
+// OPT-29 (2026-12-18, TASK-042): 여행 비교 가이드 — /travel/compare/<slug>/. 형식은 guides 와 같고(GuidePost 재사용, OPT-23 가격 동기화 대상),
+//   상품마다 판매 상태(status: ON/OFF)를 더 둔다. 판매 중이 3개 미만이면 noindex(src/lib/travel-compare.mjs). 본체 사이트에만 생성.
+const travelGuides = defineCollection({
+	loader: glob({ base: './src/content/travel-guides', pattern: '**/*.{md,mdx}' }),
+	schema: (guides.schema as any).extend({
+		products: z.array(z.object({
+			productId: z.string(), name: z.string(), price: z.number(), image: z.string().url(),
+			affiliateUrl: z.string().url(), naverUrl: z.string().url().optional(),
+			rating: z.number().optional(), reviewCount: z.number().optional(), store: z.string().optional(),
+			unitPrice: z.number().optional(), unitLabel: z.string().optional(), spec: z.string().optional(),
+			status: z.enum(['ON', 'OFF']).optional(),
+		})),
+	}),
+});
+
+export const collections = { blog, guides, travel, 'travel-guides': travelGuides };

@@ -14,7 +14,7 @@ departureDate: "2026-11-08"
 returnDate: "2026-11-16"
 airline: "터키항공 TK091"
 departureAirport: "인천"
-status: "confirmed"
+status: "sold_out"
 highlights:
   - "룸조인 배정 — 혼자 가도 싱글룸 추가금 없음"
   - "출발 확정 상품"
