@@ -4,8 +4,8 @@
 import BaseHead from '../../components/BaseHead.astro';
 import Footer from '../../components/Footer.astro';
 import Header from '../../components/Header.astro';
-import { SITE_URL, getTravel } from '../../lib/site';
-import { effectiveTripStatus } from '../../lib/travel-compare.mjs';
+import { SITE_URL, getTravel, getTravelGuides } from '../../lib/site';
+import { effectiveTripStatus, travelCompareNoindex, TRAVEL_COMPARE_BASE } from '../../lib/travel-compare.mjs';
 import { AUTHOR_NODE, ORGANIZATION } from '../../consts';
 
 const trips = await getTravel();
@@ -23,6 +23,15 @@ const onSaleTrips = trips.filter((t) => effectiveTripStatus(t.data.status, t.dat
 const description = `네이버 티켓·패키지 해외 패키지 ${trips.length}개(판매 중 ${onSaleTrips}개)를 1인 요금과 출발일 기준으로 정리했다. ${won(prices[0])}부터 ${won(prices.at(-1)!)}까지.`;
 const summary = `이 페이지는 네이버 티켓·패키지에서 파는 해외 패키지여행 ${trips.length}개를 한 표로 비교한 목록이다. 1인 요금은 ${won(prices[0])}부터 ${won(prices.at(-1)!)}까지 분포하고, 몽골 4박5일과 태국 허니문처럼 150만원대인 상품부터 스코틀랜드 골프 8박10일처럼 3천만원대인 상품까지 가격대가 넓다. 각 상품은 출발일이 하나로 고정된 확정 출발 상품이라 날짜를 고를 수 없고, 좌석이 소진되면 판매가 닫힌다. 표에는 여행사, 항공사, 일정 길이, 판매 상태를 함께 적었고 상품별 상세 페이지에서 포함 사항과 자주 묻는 질문을 볼 수 있다. 가격은 ${checked} 기준이며 판매처에서 수시로 바뀐다.`;
 const url = `${SITE_URL}/travel/`;
+// 12/19 OPT-31: 여행 비교 가이드(/travel/compare/) 카드 — 판매 중 3개 이상(=색인 대상)인 글만 최신순. 표·JSON-LD·제목·설명은 그대로.
+const guideCards = (await getTravelGuides())
+	.filter((g) => !travelCompareNoindex(g.data.products))
+	.sort((a, b) => +(b.data.updatedDate ?? b.data.pubDate) - +(a.data.updatedDate ?? a.data.pubDate))
+	.map((g) => {
+		const on = g.data.products.filter((p: any) => p.status !== 'OFF');
+		const ps = on.map((p: any) => p.price).sort((a: number, b: number) => a - b);
+		return { href: `${TRAVEL_COMPARE_BASE}${g.id}/`, title: g.data.title, image: g.data.heroImage, count: on.length, min: ps[0], max: ps.at(-1) };
+	});
 
 const ld = [
 	{
@@ -70,6 +79,14 @@ const ld = [
 			th { background: rgb(var(--gray-light)); }
 			td.name { white-space: normal; min-width: 15em; }
 			td.name a { font-weight: 600; }
+			.tg { margin: 0 0 1.6em; }
+			.tg h2 { font-size: 1.2em; margin: 0 0 .6em; }
+			.tg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .8em; }
+			.tg-card { display: block; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; overflow: hidden; text-decoration: none; color: inherit; }
+			.tg-card img { width: 100%; aspect-ratio: 16/10; object-fit: cover; display: block; }
+			.tg-card .tg-body { padding: .6em .75em; }
+			.tg-card .tg-title { font-weight: 700; line-height: 1.4; }
+			.tg-card .tg-meta { font-size: .85em; color: rgb(var(--gray)); margin-top: .25em; }
 			.note { font-size: .85em; color: rgb(var(--gray)); margin-top: 1.4em; line-height: 1.7; }
 		</style>
 	</head>
@@ -79,6 +96,22 @@ const ld = [
 			<h1>{title}</h1>
 			<p class="disclosure">이 페이지의 링크는 네이버 여행 커넥트 제휴 링크이며, 예약이 발생하면 일정 수수료를 받습니다.</p>
 			<p class="summary">{summary}</p>
+			{guideCards.length > 0 && (
+				<section class="tg" aria-label="여행 비교 가이드">
+					<h2>여행 비교 가이드</h2>
+					<div class="tg-list">
+						{guideCards.map((c) => (
+							<a class="tg-card" href={c.href}>
+								{c.image && <img src={c.image} alt={c.title} loading="lazy" />}
+								<div class="tg-body">
+									<div class="tg-title">{c.title}</div>
+									<div class="tg-meta">상품 {c.count}개 · {won(c.min)}{c.max !== c.min ? `~${won(c.max)}` : ''}</div>
+								</div>
+							</a>
+						))}
+					</div>
+				</section>
+			)}
 			<table>
 				<thead>
 					<tr><th>상품</th><th>1인 요금</th><th>출발일</th><th>일정</th><th>여행사</th><th>상태</th></tr>
