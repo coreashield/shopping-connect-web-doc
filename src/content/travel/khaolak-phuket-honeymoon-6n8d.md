@@ -13,7 +13,7 @@ nights: "6박 8일"
 departureDate: "2026-10-04"
 airline: "대한항공"
 departureAirport: "인천"
-status: "available"
+status: "sold_out"
 highlights:
   - "마이카오락 4박 + 푸켓 반얀트리 세레니티 풀빌라 2박"
   - "대한항공 직항, 90일 전 예약 요금 적용"
