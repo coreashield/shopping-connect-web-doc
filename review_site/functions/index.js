@@ -39,7 +39,8 @@ export async function onRequestGet(context) {
     return html(layout({
       title: `${SITE.name} | 상품 후기 요약·장단점·구매 전 체크`,
       description: SITE.desc, canonical: `${SITE.origin}/`, body, env, nav: 'home',
-      jsonld: [{ '@context': 'https://schema.org', '@type': 'WebSite', name: SITE.name, url: `${SITE.origin}/`, potentialAction: { '@type': 'SearchAction', target: `${SITE.origin}/search?q={q}`, 'query-input': 'required name=q' } }],
+      // 12/18 OPT-21: 운영 주체 Organization 추가(본·서브 사이트 홈과 같은 쇼핑로그 @id 를 가리킨다)
+      jsonld: [{ '@context': 'https://schema.org', '@type': 'Organization', '@id': `${SITE.parent}/#organization`, name: '쇼핑로그', alternateName: ['쇼핑로그 리뷰', 'Shopping Log'], url: `${SITE.parent}/`, logo: { '@type': 'ImageObject', url: `${SITE.parent}/favicon.svg` }, description: SITE.desc }, { '@context': 'https://schema.org', '@type': 'WebSite', publisher: { '@id': `${SITE.parent}/#organization` }, name: SITE.name, url: `${SITE.origin}/`, potentialAction: { '@type': 'SearchAction', target: `${SITE.origin}/search?q={q}`, 'query-input': 'required name=q' } }],
     }));
   });
 }

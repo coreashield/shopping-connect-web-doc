@@ -4,6 +4,7 @@
 //   리뷰 원문·사진(review101 "스토어 구매자 리뷰")은 수집하지 않으므로 없다.
 import { getPage, cached } from '../../lib/db.js';
 import { layout, esc, won, fmtN, img, stars, scoreRing, breadcrumbLd, notFound, html, movedTo, card, SITE, catHref, trustOf, riskOf, reasonsOf, verdictLine, buyLabel, wonShort, cntShort } from '../../lib/render.js';
+import { priceValidUntil } from '../../lib/offer.js';
 
 const PART_LABEL = { rating: ['평점', 40], reviews: ['리뷰 수', 25], price: ['같은 분류 가격', 20], attrs: ['리뷰 항목 만족', 15] };
 
@@ -225,7 +226,7 @@ ${checkGrid}
       url: canonical,
       ...(d.price ? { offers: {
         '@type': 'Offer', price: d.price, priceCurrency: 'KRW', availability: 'https://schema.org/InStock',
-        itemCondition: 'https://schema.org/NewCondition', url: canonical,
+        itemCondition: 'https://schema.org/NewCondition', url: canonical, priceValidUntil: priceValidUntil(),   // 12/18 OPT-21: 그리는 날 + 30일(lib/offer.js)
         ...(d.store ? { seller: { '@type': 'Organization', name: d.store } } : {}),
       } } : {}),
     },
