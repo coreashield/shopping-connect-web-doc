@@ -1,16 +1,18 @@
 ---
 // 여행 커넥트 허브 (2026-09-10). 상품 수가 적어 표 한 장으로 전부 비교시킨다.
 //   AI 인용은 상단 30%에서 44%가 나온다 → 요약 문단과 비교 표를 가장 위에 둔다.
+//   TRV-01 (2026-12-18, PM B 승인): 표 아래에 비교 글(/travel/compare/) 링크. noindex 가 아닌 글만.
 import BaseHead from '../../components/BaseHead.astro';
 import Footer from '../../components/Footer.astro';
 import Header from '../../components/Header.astro';
-import { SITE_URL, getTravel } from '../../lib/site';
-import { effectiveTripStatus } from '../../lib/travel-compare.mjs';
+import { SITE_URL, getTravel, getTravelGuides } from '../../lib/site';
+import { effectiveTripStatus, travelCompareNoindex, TRAVEL_COMPARE_BASE } from '../../lib/travel-compare.mjs';
 import { AUTHOR_NODE, ORGANIZATION } from '../../consts';
 
 const trips = await getTravel();
 // 서브도메인 빌드에는 여행 섹션이 없다.
 if (trips.length === 0) return Astro.redirect('/', 301);
+const compares = (await getTravelGuides()).filter((g) => !travelCompareNoindex(g.data.products));
 
 const won = (n: number) => n.toLocaleString('ko-KR') + '원';
 const STATUS_LABEL: Record<string, string> = {
@@ -96,6 +98,11 @@ const ld = [
 					))}
 				</tbody>
 			</table>
+			{compares.length > 0 && (
+				<p class="note">
+					상품 비교 글: {compares.map((g, i) => (<>{i > 0 && ' · '}<a href={`${TRAVEL_COMPARE_BASE}${g.id}/`}>{g.data.title}</a></>))}
+				</p>
+			)}
 			<p class="note">
 				가격과 판매 상태는 {checked} 기준으로 네이버 티켓·패키지 판매 페이지에서 확인한 값이다.
 				확정 출발 상품은 좌석이 소진되면 예고 없이 판매가 닫히므로 예약 전 판매처에서 잔여석을 다시 확인해야 한다.

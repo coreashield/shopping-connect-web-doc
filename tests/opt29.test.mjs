@@ -89,6 +89,27 @@ test('TASK-046 isTravel: 기본값 false 면 기존 /guide/ 출력에 사진·�
   assert.equal(r.diagnostics.filter((d) => d.severity === 1).length, 0);
 });
 
+test('TRV-01 비교 글: 최고 평점이 아닌 상품에 "평점이 가장 높은"이 없다', () => {
+  const dir = path.join(ROOT, 'src/content/travel-guides');
+  const claim = /평점이 가장 높은/;
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.md'))) {
+    const s = fs.readFileSync(path.join(dir, f), 'utf8');
+    const json = (k) => JSON.parse(s.match(new RegExp(`^${k}: (.*)$`, 'm'))[1]);
+    const prods = json('products');
+    const max = Math.max(...prods.map((p) => p.rating ?? 0));
+    for (const pk of json('picks')) {
+      if (claim.test(`${pk.label} ${pk.reason}`)) assert.equal(prods.find((p) => p.productId === pk.productId).rating, max, `${f} ${pk.label}`);
+    }
+    assert.doesNotMatch(s.replace(/^(picks|products): .*$/gm, ''), claim, f);   // 어느 상품인지 알 수 없는 문장
+  }
+});
+
+test('TRV-01 /travel/: noindex 아닌 비교 글로 가는 링크', () => {
+  const s = read('src/pages/travel/index.astro');
+  assert.match(s, /\(await getTravelGuides\(\)\)\.filter\(\(g\) => !travelCompareNoindex\(g\.data\.products\)\)/);
+  assert.match(s, /href=\{`\$\{TRAVEL_COMPARE_BASE\}\$\{g\.id\}\/`\}/);
+});
+
 test('TASK-046 1호 글: 본문 중복 표 없음, 5개 상품 모두 spec·사진', () => {
   const s = read('src/content/travel-guides/fukuoka-yufuin-beppu-bus-tour.md');
   assert.equal((s.match(/^\|/gm) || []).length, 0);
