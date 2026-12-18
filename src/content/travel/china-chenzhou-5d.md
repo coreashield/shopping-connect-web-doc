@@ -13,7 +13,7 @@ nights: "3박 5일"
 departureDate: "2026-10-04"
 airline: "아시아나항공"
 departureAirport: "인천"
-status: "available"
+status: "sold_out"
 highlights:
   - "쇼핑 일정 없음, 식사와 옵션 전 포함"
   - "단하산·망산·고의령 3대 명산 코스"
