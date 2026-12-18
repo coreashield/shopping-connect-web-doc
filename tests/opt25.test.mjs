@@ -83,3 +83,11 @@ test('④ 네이버·빙 쪽 무변경 + BaseHead 컴파일 오류 0', async () 
 	// robots.txt 는 Googlebot 을 막지 않는다
 	assert.doesNotMatch(read('src/pages/robots.txt.ts'), /User-agent:\s*Googlebot[\s\S]{0,40}Disallow:\s*\/\s*$/m);
 });
+
+test('TASK-047 여행 비교 가이드: 구글 핵심 경로(/travel/ 접두)·sitemap-google 에 포함', () => {
+	assert.equal(isGoogleCorePath('/travel/compare/fukuoka-yufuin-beppu-bus-tour/', GUIDES), true);
+	const out = googleSitemapPaths([{ path: '/travel/compare/fukuoka-yufuin-beppu-bus-tour/' }, { path: '/guide/not-core-20260101/' }], GUIDES);
+	assert.deepEqual(out.map((e) => e.path), ['/travel/compare/fukuoka-yufuin-beppu-bus-tour/']);
+	const s = fs.readFileSync(new URL('../src/pages/sitemap-google.xml.ts', import.meta.url), 'utf8');
+	assert.match(s, /getTravelGuides\(\)\) if \(!travelCompareNoindex\(g\.data\.products\)\) add\(`\$\{TRAVEL_COMPARE_BASE\}/);
+});

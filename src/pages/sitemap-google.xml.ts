@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
-import { getGuides, getPosts, getTravel } from '../lib/site';
+import { getGuides, getPosts, getTravel, getTravelGuides } from '../lib/site';
+import { travelCompareNoindex, TRAVEL_COMPARE_BASE } from '../lib/travel-compare.mjs';
 import { isPruned } from '../lib/pruned';
 import { categoryList, topicHubs } from '../lib/categories';
 import { isGoogleIndexable, GOOGLE_CORE_GUIDES } from '../lib/google-index';
@@ -51,6 +52,8 @@ export const GET: APIRoute = async () => {
 		add('/travel/');
 		for (const t of trips) add(`/travel/${t.id}/`);
 	}
+	// TASK-047: 여행 비교 가이드(/travel/compare/, OPT-29) — 판매 중 3개 미만(noindex) 글은 넣지 않는다
+	for (const g of await getTravelGuides()) if (!travelCompareNoindex(g.data.products)) add(`${TRAVEL_COMPARE_BASE}${g.id}/`, day(g.data.updatedDate ?? g.data.pubDate));
 	for (const p of primary.values()) {
 		const url = new URL(`/blog/${p.id}/`, SITE_URL).href;
 		if (!isPruned(p.id) && isGoogleIndexable(url, p.body)) entries.push({ path: `/blog/${p.id}/`, loc: url, lastmod: day(contentModified(p.data) ?? p.data.pubDate) });   // 12/12 REV-01: 본문을 다시 쓴 날 또는 발행일(가격 확인만으로는 안 움직인다)
