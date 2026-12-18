@@ -409,7 +409,7 @@ const searchTitle = seoTitle({ title, productName });
 								<div class="r1-gal-row">
 									{photos.map((u, i) => (
 										<button type="button" class:list={['r1-gal-th', 'pd-thumb', { on: i === 0 }]} data-src={sized(u, 640)} data-i={i + 1} aria-label={`사진 ${i + 1}`}>
-											<img src={sized(u, 300)} alt="" width="60" height="60" loading="lazy" decoding="async" />
+											<img src={sized(u, 300)} alt={`${productName || title} 사진 ${i + 1}`} width="60" height="60" loading="lazy" decoding="async" />
 										</button>
 									))}
 								</div>
@@ -586,7 +586,7 @@ const searchTitle = seoTitle({ title, productName });
 								<h2>다른 후기 제품 리뷰</h2>
 								{relatedCards.map((c) => (
 									<a class="r1-oth" href={c.href}>
-										{c.thumb ? <img src={sized(c.thumb, 300)} alt="" width="44" height="44" loading="lazy" decoding="async" /> : <i></i>}
+										{c.thumb ? <img src={sized(c.thumb, 300)} alt={c.name} width="44" height="44" loading="lazy" decoding="async" /> : <i></i>}
 										<span><b>{c.name}</b><small>{c.score ? `구매 점수 ${c.score}점` : ''}{c.score && c.price ? ' · ' : ''}{c.price ? fmtWon(c.price) : ''}</small></span>
 									</a>
 								))}

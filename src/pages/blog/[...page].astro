@@ -163,7 +163,7 @@ const pageDesc = isFirst
 							<li>
 								<a href={`/blog/${post.id}/`}>
 									{postThumb(post.data.heroImage, post.body, post.data.gallery) && (
-										<img src={`${postThumb(post.data.heroImage, post.body, post.data.gallery)}?type=f300_300`} alt="" width="300" height="300" loading="lazy" decoding="async" />
+										<img src={`${postThumb(post.data.heroImage, post.body, post.data.gallery)}?type=f300_300`} alt={post.data.title} width="300" height="300" loading="lazy" decoding="async" />
 									)}
 									<h4 class="title">{post.data.title}</h4>
 									<p class="date">

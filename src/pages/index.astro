@@ -430,7 +430,7 @@ const homeDesc = `${SITE_TITLE}에서 네이버 스마트스토어 상품의 가
 							<li>
 								<a class="card" href={`/blog/${c.id}/`}>
 									<div class="thumb">
-										{c.thumb ? <img src={c.thumb} alt="" loading="lazy" decoding="async" /> : <span>상품 사진</span>}
+										{c.thumb ? <img src={c.thumb} alt={c.title} loading="lazy" decoding="async" /> : <span>상품 사진</span>}
 									</div>
 									<div class="card-body">
 										{c.cat && <span class="card-cat">{c.cat}</span>}
