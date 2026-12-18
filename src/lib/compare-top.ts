@@ -7,10 +7,11 @@
 //   되돌리기: src/data/inc01_compare_top.json 의 test 를 [] 로(또는 revert PR). SSG 라 다음 빌드에 반영.
 import split from '../data/inc01_compare_top.json';
 import { CURRENT_SUB } from './site';
+import { compareTopFor } from './compare-top-rule.mjs';
 
 const TEST = new Set<string>((split as { test: string[] }).test);
 
-/** 이 글이 비교표를 요약 바로 아래에 두는 시험군인가 (본사이트 빌드에서만) */
+/** 이 글의 비교표를 요약 바로 아래에 두는가 — 본사이트는 INCA-01 시험군만, food 는 12/18 OPT-20 부터 전체(src/lib/compare-top-rule.mjs) */
 export function isCompareTop(id: string): boolean {
-	return !CURRENT_SUB && TEST.has(id);
+	return compareTopFor(id, CURRENT_SUB?.slug ?? null, TEST);
 }

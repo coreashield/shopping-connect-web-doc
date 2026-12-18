@@ -17,6 +17,7 @@ import PricePosition from '../components/PricePosition.astro';
 import CompareTable from '../components/CompareTable.astro';
 import { type Facts, trustOf, riskOf, reasonsOf, verdictLine, splitWho } from '../lib/facts';
 import { contentModified } from '../lib/modified';
+import { promoGuideLink } from '../lib/guide-promo.mjs';
 
 type Props = CollectionEntry<'blog'>['data'] & {
 	bodyImage?: string;   // 본문 첫 상품 사진(로고 제외) — 대표 이미지가 판매처 로고일 때 대신 쓴다
@@ -101,6 +102,8 @@ const posHref = (h: string | undefined, pos: string) => (h && h.startsWith('/go/
 //   11/8 문구 A/B(MKT-07, productId 끝에서 둘째 자리 분할)는 12/6 "불명"으로 종료·A 고정 결재 → 분할을 없앤다. 클릭 기록(/go/ · pos)은 그대로.
 //   "최저가"는 쓰지 않는다(실제 최저가 비교가 아님, 대표 결정 11/8). 본문 마크다운 링크 문구는 src/lib/remark-buy-link-rel.mjs.
 const buyLabel = facts?.discount ? '할인 적용가 확인하기' : '현재 가격 확인하기';
+// 12/18 OPT-20: 첫 구매 버튼 바로 아래 같은 분류 비교 가이드 링크(혼입 가이드 17편 제외, src/lib/guide-promo.mjs). 아래 판단 카드의 링크는 그대로.
+const promoGuide = promoGuideLink(guideLink);
 // og:image·구매 카드 썸네일: 상품 사진 갤러리 첫 장 → 상품 사진인 대표 이미지 → 본문 첫 상품 사진 (10/21)
 const heroStr = typeof heroImage === 'string' ? heroImage : heroImage?.src;
 const rawImg = gallery[0] ?? (isProductPhoto(heroStr) ? heroStr : (bodyImage ?? heroStr));
@@ -176,6 +179,9 @@ const searchTitle = seoTitle({ title, productName });
 			.prose :global(blockquote p > strong), .prose :global(p.fit-title > strong) { background: none; }
 			.guide-link { margin: -.4em 0 1.2em; font-size: .95em; }
 			.guide-link a { display: inline-block; background: var(--accent-soft); border: 1px solid #cdebd9; border-radius: 8px; padding: .45em .8em; text-decoration: none; color: var(--accent-dark); font-weight: 600; }
+			/* 12/18 OPT-20: 첫 구매 버튼 바로 아래 비교 가이드 링크(구매 버튼과 헷갈리지 않게 옅은 테두리 한 줄) */
+			.r1-guide-promo { margin: 8px 0 0; font-size: .92em; }
+			.r1-guide-promo a { display: block; text-align: center; border: 1px solid #cdebd9; background: var(--accent-soft); color: var(--accent-dark); border-radius: 8px; padding: .55em .8em; font-weight: 600; text-decoration: none; }
 			.hero-image { margin: 0 0 1.4em; }
 			.hero-image img {
 				display: block;
@@ -313,6 +319,7 @@ const searchTitle = seoTitle({ title, productName });
 				.r1-pd-info > .r1-pd-price { margin-top: 8px !important; }
 				.r1-pd-info > .r1-btn-buy { order: 2; margin-top: 10px; }
 				.r1-pd-info > .r1-fine-base { order: 3; margin-bottom: 12px; }
+				.r1-pd-info > .r1-guide-promo { order: 3; margin: 0 0 12px; }
 			}
 			.buy-cta-bottom {
 				margin: 2.5em auto 1em;
@@ -444,6 +451,7 @@ const searchTitle = seoTitle({ title, productName });
 							) : discontinued ? (
 								<p class="r1-fine">이 상품은 판매처 페이지가 삭제되어 현재 구매할 수 없습니다. {guideLink ? "아래 비교 가이드나" : "아래"} "함께 보면 좋은 글"에서 같은 주제의 다른 상품을 확인하세요.</p>
 							) : null}
+							{promoGuide && <p class="r1-guide-promo"><a href={promoGuide.href} data-pos="guide_promo">{promoGuide.label} →</a></p>}
 							<p class="r1-byline">글 · <a rel="author" href="/about/">{AUTHOR_DISPLAY_NAME}</a> · <FormattedDate date={pubDate} />{modifiedDate && <> · 수정 <FormattedDate date={modifiedDate} /></>} · <a href="/about/">작성 기준</a></p>
 						</div>
 					</section>
