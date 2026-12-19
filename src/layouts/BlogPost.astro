@@ -10,6 +10,7 @@ import { categorySlug, topCategory } from '../lib/categories';
 import { AUTHOR_DISPLAY_NAME, SITE_TITLE } from '../consts';
 import { answerParagraph } from '../lib/summary';
 import { CURRENT_SUB } from '../lib/site';
+import { priceValidUntil } from '../lib/offer-valid.mjs';
 import type { Comparison } from '../lib/compare';
 import type { FaqItem } from '../lib/faq';
 import { seoTitle, isLogoImage, isProductPhoto } from '../lib/snippet';
@@ -75,6 +76,8 @@ const productLd = {
 	...(affiliateUrl && productPrice ? { offers: {
 		'@type': 'Offer',
 		price: productPrice, priceCurrency: 'KRW',
+		// 12/18 OPT-21: 가격을 믿어도 되는 날(빌드한 날 + 30일). 판매 종료 글은 넣지 않는다(src/lib/offer-valid.mjs)
+		...(discontinued ? {} : { priceValidUntil: priceValidUntil() }),
 		url: new URL(Astro.url.pathname, Astro.site).href,
 		...(productStore ? { seller: { '@type': 'Organization', name: productStore } } : {}),
 		// 가격 갱신 스크립트가 판매처 페이지 삭제를 확인하면 Discontinued (2026-09-08)

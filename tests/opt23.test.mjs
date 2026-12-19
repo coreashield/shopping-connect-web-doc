@@ -19,8 +19,10 @@ test('① 데이터 파일이 없거나 비면 frontmatter 그대로', () => {
 		assert.equal(r.products, g.products); assert.equal(r.picks, g.picks);
 		assert.equal(r.priceCheckedAt, '2026-11-20'); assert.equal(r.changed, false);
 	}
-	// 저장소 기본 파일은 빈 객체(배포해도 화면 변화 없음)
-	assert.deepEqual(JSON.parse(fs.readFileSync(new URL('../src/data/guide_prices.json', import.meta.url), 'utf8')), {});
+	// 12/19 TASK-051: 데이터 파일을 실제로 채웠다(build_guide_prices.mjs 매일 갱신) → 빈 객체 검사 대신 모양 검사
+	const file = JSON.parse(fs.readFileSync(new URL('../src/data/guide_prices.json', import.meta.url), 'utf8'));
+	assert.equal(typeof file, 'object'); assert.ok(file && !Array.isArray(file));
+	for (const v of Object.values(file).slice(0, 50)) { assert.ok(['ON', 'OFF', 'BLOCKED'].includes(v.status)); assert.match(v.checkedAt, /^\d{4}-\d{2}-\d{2}$/); }
 	// 이 가이드 상품이 파일에 하나도 없으면 변화 없음
 	const r = applyGuidePrices(guide(), { 999: { status: 'OFF', checkedAt: '2026-12-18' } });
 	assert.equal(r.changed, false); assert.equal(r.priceCheckedAt, '2026-11-20');
