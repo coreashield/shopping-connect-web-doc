@@ -7,16 +7,18 @@ import Header from '../components/Header.astro';
 import { SITE_URL } from '../lib/site';
 import { AUTHOR_NODE, ORGANIZATION } from '../consts';
 import { applyGuidePrices, sortTableRows } from '../lib/guide-prices.mjs';
+import { fixTravelClaims } from '../lib/travel-claims.mjs';
 import guidePrices from '../data/guide_prices.json';
 
 type MoreLink = { href: string; title: string };
 // OPT-29: basePath·noindex·isTravel 은 여행 비교 가이드(/travel/compare/)용(isTravel: 카드·표 상품 사진, 표 머리 '코스·특징'). 기본값이면 기존 /guide/ 와 출력이 같다.
 type Props = CollectionEntry<'guides'>['data'] & { slug: string; moreGuides?: MoreLink[]; morePosts?: MoreLink[]; basePath?: string; noindex?: boolean; isTravel?: boolean };
-const { title, description, pubDate, updatedDate, category, query, related = [], heroImage, products: rawProducts, faq = [], slug, verdict, picks: rawPicks = [], priceCheckedAt: rawChecked, moreGuides = [], morePosts = [], basePath = '/guide/', noindex = false, isTravel = false } = Astro.props;
+const { title, description, pubDate, updatedDate, category, query, related = [], heroImage, products: rawProducts, faq = [], slug, verdict: rawVerdict, picks: rawPicks = [], priceCheckedAt: rawChecked, moreGuides = [], morePosts = [], basePath = '/guide/', noindex = false, isTravel = false } = Astro.props;
 // 12/18 OPT-23: 가격·판매 상태를 src/data/guide_prices.json 으로 덮어쓴다(비었으면 그대로). BLOCKED 는 빼고, OFF 는 판매 종료 표시
 const gp = applyGuidePrices({ products: rawProducts, picks: rawPicks, priceCheckedAt: rawChecked }, guidePrices as any);
 const products: any[] = gp.products;
-const picks: any[] = gp.picks;
+// TRV-01: 여행 비교 글만 — 화면 값과 어긋나는 '평점이 가장 높은'·'가격이 가장 낮은' 이름표와 결론 문장을 참인 문구로
+const { picks, verdict }: { picks: any[]; verdict?: string } = isTravel ? fixTravelClaims({ products, picks: gp.picks, verdict: rawVerdict }) : { picks: gp.picks, verdict: rawVerdict };
 const priceCheckedAt = gp.priceCheckedAt;
 const url = `${SITE_URL}${basePath}${slug}/`;
 // pos: 어느 버튼에서 눌렀는지(pick/table/card) — functions/go 가 slug#pos 로 기록. 제휴 URL(u=)은 그대로.
