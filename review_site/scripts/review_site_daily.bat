@@ -10,13 +10,18 @@ echo ==== %DATE% %TIME% >> "%LOG%"
 node --env-file=%ENVFILE% review_site\scripts\build_product_pages.mjs --publish-wave %PUBLISH_WAVE% >> "%LOG%" 2>&1 || goto :eof
 rem main site product cards read src/data/product_facts.json - push it ([skip ci]: next publish build picks it up)
 git pull --ff-only -q >> "%LOG%" 2>&1
+rem OPT-23/TASK-051 (2026-12-19): guide prices + sale end (OFF) for main-site guides, DB read only. AFTER git pull. On failure the old file stays (no goto).
+node --env-file=%ENVFILE% scripts\build_guide_prices.mjs >> "%LOG%" 2>&1
+if exist src\data\guide_prices.json git add src/data/guide_prices.json
 git add src/data/product_facts.json
 rem REV-06 (2026-12-12): price_history.json = append-only price history, same commit. Separate add: a missing file must not block product_facts.
 if exist src\data\price_history.json git add src/data/price_history.json
-git diff --cached --quiet || (git commit -q -m "data: product_facts %DATE% [skip ci]" && git push -q origin main) >> "%LOG%" 2>&1
+git diff --cached --quiet || (git commit -q -m "data: product_facts+guide_prices %DATE% [skip ci]" && git push -q origin main) >> "%LOG%" 2>&1
 cd /d D:\shopping_connect\web_doc\review_site
 rem OPT-13 /vs/ compare pages: static files, on failure yesterday's files stay (keep this line AFTER git pull)
 node --env-file=%ENVFILE% scripts\build_vs.mjs >> "%LOG%" 2>&1
+rem OPT-26 (2026-12-19): static /rss.xml (latest 150), no CF function. On failure yesterday's rss.xml stays.
+node --env-file=%ENVFILE% scripts\build_rss.mjs >> "%LOG%" 2>&1
 for /f "usebackq tokens=1,* delims==" %%a in (`findstr /b "CLOUDFLARE_API_TOKEN= CLOUDFLARE_ACCOUNT_ID=" "%ENVFILE%"`) do set "%%a=%%b"
 call npx wrangler pages deploy --branch main --commit-dirty=true >> "%LOG%" 2>&1
 node --env-file=%ENVFILE% scripts\indexnow.mjs --since %DATE:~0,4%-%DATE:~5,2%-%DATE:~8,2% >> "%LOG%" 2>&1
