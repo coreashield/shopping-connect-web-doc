@@ -411,6 +411,15 @@ async function main() {
   const factsPath = path.resolve(SITE_DIR, '../src/data/product_facts.json');
   fs.writeFileSync(factsPath, JSON.stringify(facts));
   console.log(`본사이트 글 사실값 ${Object.keys(facts).length}개 → ${factsPath}`);
+  // 12/21 OPT-33(TASK-057): 글 상품 중 DB 판매 종료(status=OFF) 번호 → src/data/off_products.json. 글 화면이 죽은 구매 버튼 대신 비교 가이드·판매 중 대안으로 보낸다(읽기만).
+  const blogIds = [...blog.keys()], off = new Set();
+  for (let i = 0; i < blogIds.length; i += 300) {
+    const r = await fetch(`${SB}/rest/v1/products?select=product_id&status=eq.OFF&product_id=in.(${blogIds.slice(i, i + 300).join(',')})`, { headers: H });
+    if (!r.ok) throw new Error(`products OFF ${r.status} ${await r.text()}`);
+    for (const x of await r.json()) off.add(String(x.product_id));
+  }
+  fs.writeFileSync(path.resolve(SITE_DIR, '../src/data/off_products.json'), JSON.stringify([...off].sort()));
+  console.log(`글 상품 판매 종료 ${off.size}개 → src/data/off_products.json`);
   appendPriceHistory(products);
   if (FACTS_ONLY) return;
 
