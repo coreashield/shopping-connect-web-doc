@@ -14,6 +14,8 @@ rem OPT-23/TASK-051 (2026-12-19): guide prices + sale end (OFF) for main-site gu
 node --env-file=%ENVFILE% scripts\build_guide_prices.mjs >> "%LOG%" 2>&1
 if exist src\data\guide_prices.json git add src/data/guide_prices.json
 git add src/data/product_facts.json
+rem OPT-33/TASK-057 (2026-12-21): sale-end (OFF) ids of blog products, written by build_product_pages. Separate add.
+if exist src\data\off_products.json git add src/data/off_products.json
 rem REV-06 (2026-12-12): price_history.json = append-only price history, same commit. Separate add: a missing file must not block product_facts.
 if exist src\data\price_history.json git add src/data/price_history.json
 git diff --cached --quiet || (git commit -q -m "data: product_facts+guide_prices %DATE% [skip ci]" && git push -q origin main) >> "%LOG%" 2>&1

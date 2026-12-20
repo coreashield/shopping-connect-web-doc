@@ -35,10 +35,11 @@ type Props = CollectionEntry<'blog'>['data'] & {
 	facts?: Facts | null;   // 10/21 review101 형식 카드용 상품 사실값(src/data/product_facts.json)
 	sections?: { slug: string; title: string; preview: string }[];
 	relatedCards?: { href: string; name: string; thumb?: string; score: number | null; price: number | null }[];
+	offRescue?: { href: string; label: string; notice: string | null } | null;   // 12/21 OPT-33: DB 판매 종료 글의 구매 버튼 대체(src/lib/off-rescue.mjs)
 };
 
 const { title, description: rawDescription, summary, pubDate, updatedDate, heroImage: heroImageRaw, gallery = [], category, relatedPosts = [], hub = null, comparison = null, compareTop = false, faq = [], googleNoindex = false, noindex = false, ads = true, bodyImage,
-	canonicalPath, guideLink = null, facts = null, sections = [], relatedCards = [], affiliateUrl, productStore, rating, reviewCount, priceCheckedAt, contentRefreshedAt, saleStatus, productId, productName, productPrice, headings = [] } = Astro.props;
+	canonicalPath, guideLink = null, facts = null, sections = [], relatedCards = [], offRescue = null, affiliateUrl, productStore, rating, reviewCount, priceCheckedAt, contentRefreshedAt, saleStatus, productId, productName, productPrice, headings = [] } = Astro.props;
 // 12/12 REV-01: 수정일(검색엔진 메타·JSON-LD·화면 "수정")은 본문을 다시 쓴 날만 — 가격 확인일·평점만 바뀐 updatedDate 는 쓰지 않는다(src/lib/modified.ts).
 //   소개(about)처럼 상품 글이 아닌 페이지는 직접 적어 준 updatedDate 를 그대로 쓴다. 가격 기준일·요약 문단의 updatedDate 사용은 그대로.
 const modifiedDate = contentModified({ pubDate, contentRefreshedAt }) ?? ((productName || affiliateUrl) ? undefined : updatedDate);
@@ -419,7 +420,7 @@ const searchTitle = seoTitle({ title, productName });
 								<a class="r1-badge r1-badge-primary" href={`/category/${catSlug}/`}>{catName}</a>
 								{leafCat && <span class="r1-badge r1-badge-light">{leafCat}</span>}
 								{productStore && <span class="r1-badge r1-badge-violet">{productStore}</span>}
-								{discontinued ? <span class="r1-badge r1-badge-red">판매 종료</span> : affiliateUrl && <span class="r1-badge r1-badge-green">판매중</span>}
+								{(discontinued || offRescue) ? <span class="r1-badge r1-badge-red">판매 종료</span> : affiliateUrl && <span class="r1-badge r1-badge-green">판매중</span>}
 							</div>
 							<h1>{title}</h1>
 							{productName && productName !== title && <p class="r1-pd-brand">{productName}</p>}
@@ -446,10 +447,11 @@ const searchTitle = seoTitle({ title, productName });
 							{hashtags.length > 0 && <p class="r1-tags">{hashtags.map((k) => <span>#{k}</span>)}</p>}
 							{affiliateUrl && !discontinued ? (
 								<>
-									<a class="r1-btn r1-btn-primary r1-btn-buy" id="buy-main" href={posHref(buyHref, "card")} target="_blank" rel="nofollow sponsored noopener">{buyLabel}</a>
-									{productPrice && productPrice >= 100000 && <p class="r1-fine">🛡️ 교환·반품 배송비, 설치비, A/S·보증 조건은 판매 페이지 하단 안내에서 주문 전에 확인할 수 있습니다.</p>}
+									{offRescue?.notice && <p class="r1-fine r1-off-notice">{offRescue.notice}</p>}
+									<a class="r1-btn r1-btn-primary r1-btn-buy" id="buy-main" href={offRescue ? offRescue.href : posHref(buyHref, "card")} target={offRescue ? undefined : "_blank"} rel={offRescue ? undefined : "nofollow sponsored noopener"} data-pos={offRescue ? "off_card" : undefined}>{offRescue ? offRescue.label : buyLabel}</a>
+									{!offRescue && productPrice && productPrice >= 100000 && <p class="r1-fine">🛡️ 교환·반품 배송비, 설치비, A/S·보증 조건은 판매 페이지 하단 안내에서 주문 전에 확인할 수 있습니다.</p>}
 									{/* 11/16: 제휴 고지는 페이지 맨 위 한 줄(r1-disc-line)에 있다 — 같은 문장이 카드 안에 또 있어 검색 결과 설명란에 실렸다 */}
-									<p class="r1-fine r1-fine-base">가격·배송비·재고는 판매처 표시가 기준입니다.</p>
+									{!offRescue && <p class="r1-fine r1-fine-base">가격·배송비·재고는 판매처 표시가 기준입니다.</p>}
 								</>
 							) : discontinued ? (
 								<p class="r1-fine">이 상품은 판매처 페이지가 삭제되어 현재 구매할 수 없습니다. {guideLink ? "아래 비교 가이드나" : "아래"} "함께 보면 좋은 글"에서 같은 주제의 다른 상품을 확인하세요.</p>
@@ -463,7 +465,7 @@ const searchTitle = seoTitle({ title, productName });
 							<section class="r1-kcard r1-tint-green">
 								<h2 class="r1-kh"><span class="r1-kh-ic r1-ic-green">✓</span>사도 되는 이유</h2>
 								<ul class="r1-dots">{reasons.map((x) => <li>{x}</li>)}</ul>
-								{affiliateUrl && !discontinued && <a class="r1-btn r1-btn-light r1-btn-sm" href={posHref(buyHref, "reason")} target="_blank" rel="nofollow sponsored noopener">{buyLabel}</a>}
+								{affiliateUrl && !discontinued && <a class="r1-btn r1-btn-light r1-btn-sm" href={offRescue ? offRescue.href : posHref(buyHref, "reason")} target={offRescue ? undefined : "_blank"} rel={offRescue ? undefined : "nofollow sponsored noopener"} data-pos={offRescue ? "off_reason" : undefined}>{offRescue ? offRescue.label : buyLabel}</a>}
 							</section>
 							<section class="r1-kcard r1-tint-orange">
 								<h2 class="r1-kh"><span class="r1-kh-ic r1-ic-orange">!</span>구매 전 확인하세요</h2>
@@ -508,7 +510,7 @@ const searchTitle = seoTitle({ title, productName });
 								{facts && <div><dt>리뷰 신뢰도</dt><dd>리뷰 신뢰도 {trustOf(facts.reviews)}</dd></div>}
 								{(facts?.reviews || reviewCount) && <div><dt>총 리뷰</dt><dd>{(facts?.reviews ?? reviewCount ?? 0).toLocaleString('ko-KR')}개</dd></div>}
 								<div><dt>평균 평점</dt><dd>{shownRating ? shownRating.toFixed(1) : '-'}</dd></div>
-								<div><dt>판매 상태</dt><dd>{discontinued ? '판매 종료' : '판매중'}</dd></div>
+								<div><dt>판매 상태</dt><dd>{(discontinued || offRescue) ? '판매 종료' : '판매중'}</dd></div>
 							</dl>
 						</section>
 					</div>
@@ -560,10 +562,10 @@ const searchTitle = seoTitle({ title, productName });
 						<slot />
 						{affiliateUrl && !discontinued && (
 							<div class="buy-cta buy-cta-bottom" id="buy-bottom">
-								<a class="buy-btn" href={posHref(buyHref, "bottom")} target="_blank" rel="nofollow sponsored noopener">
-									{buyLabel}
+								<a class="buy-btn" href={offRescue ? offRescue.href : posHref(buyHref, "bottom")} target={offRescue ? undefined : "_blank"} rel={offRescue ? undefined : "nofollow sponsored noopener"} data-pos={offRescue ? "off_bottom" : undefined}>
+									{offRescue ? offRescue.label : buyLabel}
 								</a>
-								<p class="buy-note">이 링크로 구매하면 쇼핑로그가 제휴 수수료를 받습니다.</p>
+								{!offRescue && <p class="buy-note">이 링크로 구매하면 쇼핑로그가 제휴 수수료를 받습니다.</p>}
 							</div>
 						)}
 						{/* 10/26: 다른 상품 가격 비교표는 본문·구매 버튼 다음 — 본문보다 먼저 "가격 보기" 5개가 나와 독자가 이 상품을 읽기 전에 다른 상품으로 빠졌다 */}
@@ -597,7 +599,7 @@ const searchTitle = seoTitle({ title, productName });
 							</section>
 						)}
 						{affiliateUrl && !discontinued && (
-							<a class="r1-btn r1-btn-primary r1-btn-buy" href={posHref(buyHref, "side")} target="_blank" rel="nofollow sponsored noopener">{productPrice ? `${fmtWon(productPrice)} · ${buyLabel}` : buyLabel}</a>
+							<a class="r1-btn r1-btn-primary r1-btn-buy" href={offRescue ? offRescue.href : posHref(buyHref, "side")} target={offRescue ? undefined : "_blank"} rel={offRescue ? undefined : "nofollow sponsored noopener"} data-pos={offRescue ? "off_side" : undefined}>{offRescue ? offRescue.label : productPrice ? `${fmtWon(productPrice)} · ${buyLabel}` : buyLabel}</a>
 						)}
 					</aside>
 				)}
@@ -607,7 +609,7 @@ const searchTitle = seoTitle({ title, productName });
 			{affiliateUrl && !discontinued && (
 				<div class="buy-sticky" id="buy-sticky">
 					<span class="buy-sticky-price">{productPrice ? fmtWon(productPrice) : (productName || title)}{priceDateLabel && productPrice && <small>{priceDateLabel} 기준 · 판매처 가격 우선</small>}</span>
-					<a href={posHref(buyHref, "sticky")} target="_blank" rel="nofollow sponsored noopener">{buyLabel}</a>
+					<a href={offRescue ? offRescue.href : posHref(buyHref, "sticky")} target={offRescue ? undefined : "_blank"} rel={offRescue ? undefined : "nofollow sponsored noopener"} data-pos={offRescue ? "off_sticky" : undefined}>{offRescue ? '판매 종료 · 대안 보기' : buyLabel}</a>
 				</div>
 			)}
 		</main>
