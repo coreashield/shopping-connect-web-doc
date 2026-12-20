@@ -8,17 +8,22 @@ import { SITE_URL } from '../lib/site';
 import { AUTHOR_NODE, ORGANIZATION } from '../consts';
 import { applyGuidePrices, sortTableRows } from '../lib/guide-prices.mjs';
 import { fixTravelClaims } from '../lib/travel-claims.mjs';
+import { TRAVEL_PRICE_ON, PRICE_CELL, PRICE_NOTE, hideProductPrices, hideTravelPrices, scrubPriceHtml } from '../lib/travel-price.mjs';
 import guidePrices from '../data/guide_prices.json';
 
 type MoreLink = { href: string; title: string };
 // OPT-29: basePath·noindex·isTravel 은 여행 비교 가이드(/travel/compare/)용(isTravel: 카드·표 상품 사진, 표 머리 '코스·특징'). 기본값이면 기존 /guide/ 와 출력이 같다.
 type Props = CollectionEntry<'guides'>['data'] & { slug: string; moreGuides?: MoreLink[]; morePosts?: MoreLink[]; basePath?: string; noindex?: boolean; isTravel?: boolean };
-const { title, description, pubDate, updatedDate, category, query, related = [], heroImage, products: rawProducts, faq = [], slug, verdict: rawVerdict, picks: rawPicks = [], priceCheckedAt: rawChecked, moreGuides = [], morePosts = [], basePath = '/guide/', noindex = false, isTravel = false } = Astro.props;
+const { title: rawTitle, description: rawDescription, pubDate, updatedDate, category, query, related = [], heroImage, products: rawProducts, faq: rawFaq = [], slug, verdict: rawVerdict, picks: rawPicks = [], priceCheckedAt: rawChecked, moreGuides = [], morePosts = [], basePath = '/guide/', noindex = false, isTravel = false } = Astro.props;
 // 12/18 OPT-23: 가격·판매 상태를 src/data/guide_prices.json 으로 덮어쓴다(비었으면 그대로). BLOCKED 는 빼고, OFF 는 판매 종료 표시
 const gp = applyGuidePrices({ products: rawProducts, picks: rawPicks, priceCheckedAt: rawChecked }, guidePrices as any);
-const products: any[] = gp.products;
+// TRV-02: 여행 비교 글은 금액·가격 순위·가격 기준일을 숨긴다(스위치 TRAVEL_PRICE_ON). 일반 가이드는 항상 false
+const hidePrice = isTravel && !TRAVEL_PRICE_ON;
+const products: any[] = hidePrice ? hideProductPrices(gp.products) : gp.products;
 // TRV-01: 여행 비교 글만 — 화면 값과 어긋나는 '평점이 가장 높은'·'가격이 가장 낮은' 이름표와 결론 문장을 참인 문구로
-const { picks, verdict }: { picks: any[]; verdict?: string } = isTravel ? fixTravelClaims({ products, picks: gp.picks, verdict: rawVerdict }) : { picks: gp.picks, verdict: rawVerdict };
+const claims: { picks: any[]; verdict?: string } = isTravel ? fixTravelClaims({ products, picks: gp.picks, verdict: rawVerdict }) : { picks: gp.picks, verdict: rawVerdict };
+const { title, description, verdict, picks, faq }: any = hidePrice ? hideTravelPrices({ title: rawTitle, description: rawDescription, faq: rawFaq, ...claims }) : { title: rawTitle, description: rawDescription, faq: rawFaq, ...claims };
+const bodyHtml = hidePrice ? scrubPriceHtml(await Astro.slots.render('default')) : null;
 const priceCheckedAt = gp.priceCheckedAt;
 const url = `${SITE_URL}${basePath}${slug}/`;
 // pos: 어느 버튼에서 눌렀는지(pick/table/card) — functions/go 가 slug#pos 로 기록. 제휴 URL(u=)은 그대로.
@@ -41,7 +46,7 @@ const ld = [
 	{ '@context': 'https://schema.org', '@type': 'BlogPosting', headline: title, description, datePublished: pubDate.toISOString(), dateModified: (updatedDate ?? pubDate).toISOString(), mainEntityOfPage: url, image: heroImage, author: AUTHOR_NODE, publisher: ORGANIZATION },
 	// 10/5: 판매처 평점으로 만든 AggregateRating·제휴 URL 을 넣은 Product 는 구글 리뷰 스니펫 정책 위반 소지 → 이름+이 페이지 안 위치만 가리키는 목록으로.
 	{ '@context': 'https://schema.org', '@type': 'ItemList', name: title, numberOfItems: products.length, itemListElement: products.map((p, i) => ({ '@type': 'ListItem', position: i + 1, name: p.name, url: `${url}#p${i + 1}` })) },
-	...(faq.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }] : []),
+	...(faq.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map((f: any) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }] : []),
 ];
 const disclosure = '이 글에는 제휴 링크가 포함되어 있으며, 구매 시 일정 수수료를 받습니다. 추천은 제휴 여부와 무관하게 작성합니다.';
 ---
@@ -107,12 +112,12 @@ const disclosure = '이 글에는 제휴 링크가 포함되어 있으며, 구�
 				{/* 11/16: 고지를 제목 위로 — 제목 아래 첫 글(결론)이 네이버 검색 결과 설명란에 실리도록. 고지는 여전히 글의 첫 부분에 있다 */}
 				<p class="disclosure">{disclosure}</p>
 				<h1>{title}</h1>
-				<p class="meta">{query} 비교 가이드 · {pubDate.toISOString().slice(0, 10)} 기준 · 상품 {products.length}개</p>
+				<p class="meta">{query} 비교 가이드 · {pubDate.toISOString().slice(0, 10)} {hidePrice ? '발행' : '기준'} · 상품 {products.length}개</p>
 				{/* 10/5: 검색어 칩("…내돈내산" 등) 화면 노출 제거 — 키워드 나열은 스팸 신호. 데이터(related)는 프론트매터에 그대로 둔다 */}
 				{isNew && (
 					<>
 						<section class="verdict" aria-label="결론"><p>{verdict}</p></section>
-						{gp.changed && <p class="price-note">※ 아래 비교표와 카드의 가격·판매 상태는 {checkedLabel} 기준 최신 정보입니다.</p>}
+						{!hidePrice && gp.changed && <p class="price-note">※ 아래 비교표와 카드의 가격·판매 상태는 {checkedLabel} 기준 최신 정보입니다.</p>}
 						{pickRows.length > 0 && (
 							<section class="picks" aria-label="상황별 추천">
 								{pickRows.map(({ pick, p }) => (
@@ -121,14 +126,14 @@ const disclosure = '이 글에는 제휴 링크가 포함되어 있으며, 구�
 										<div class="pick-label">{pick.label}</div>
 										<div class="pick-name">{p.name}</div>
 										<div class="pick-reason">{pick.reason}</div>
-										<div class="pick-price">{p.price.toLocaleString('ko-KR')}원{unitText(p) ? ` · ${unitText(p)}` : ''}</div>
+										<div class="pick-price">{hidePrice ? `가격은 ${PRICE_CELL}` : `${p.price.toLocaleString('ko-KR')}원${unitText(p) ? ` · ${unitText(p)}` : ''}`}</div>
 										<a class="buy" href={buyHref(p, 'pick')} rel="nofollow sponsored noopener" target="_blank">네이버에서 현재 가격 보기</a>
 									</div>
 								))}
 							</section>
 						)}
 						<h2 id="compare-table">{query} {products.length}종 비교표</h2>
-						<p class="table-note">{hasUnit ? `${unitLabelAll}당 가격이 낮은 순` : '가격이 낮은 순'} · 가격은 {checkedLabel} 판매처 표시 기준(배송비 별도일 수 있음)</p>
+						<p class="table-note">{hidePrice ? PRICE_NOTE : `${hasUnit ? `${unitLabelAll}당 가격이 낮은 순` : '가격이 낮은 순'} · 가격은 ${checkedLabel} 판매처 표시 기준(배송비 별도일 수 있음)`}</p>
 						<div class="ctable-wrap">
 							<table class="ctable">
 								<thead><tr><th>상품</th><th>가격</th>{hasUnit && <th>{unitLabelAll}당</th>}{hasSpec && <th>{isTravel ? '코스·특징' : '규격'}</th>}<th>판매처 평점</th><th></th></tr></thead>
@@ -136,7 +141,7 @@ const disclosure = '이 글에는 제휴 링크가 포함되어 있으며, 구�
 									{tableRows.map((p) => (
 										<tr id={`p${products.indexOf(p) + 1}`}>
 											<td class="tname">{isTravel && <img src={p.image} alt="" loading="lazy" width="56" height="44" class="tbl-img" />}{p.name}</td>
-											<td class="num">{p.price.toLocaleString('ko-KR')}원</td>
+											<td class="num">{hidePrice ? PRICE_CELL : `${p.price.toLocaleString('ko-KR')}원`}</td>
 											{hasUnit && <td class="num">{p.unitPrice ? `${p.unitPrice.toLocaleString('ko-KR')}원` : '-'}</td>}
 											{hasSpec && <td>{p.spec || '-'}</td>}
 											<td class="num">{p.rating && !Number.isInteger(p.rating) ? `${p.rating.toFixed(1)}${p.reviewCount ? ` (${p.reviewCount.toLocaleString('ko-KR')})` : ''}` : '-'}</td>
@@ -153,22 +158,22 @@ const disclosure = '이 글에는 제휴 링크가 포함되어 있으며, 구�
 						<div class="card" id={`p${i + 1}`}>
 							<img src={p.image} alt={p.name} loading="lazy" decoding="async" width="300" height="300" />
 							<div class="name">{p.name}</div>
-							<div class="sub">{won(p.price)}{p.rating ? ` · 평점 ${p.rating}` : ''}{p.reviewCount ? ` · 리뷰 ${p.reviewCount.toLocaleString()}` : ''}</div>
+							<div class="sub">{hidePrice ? `가격은 ${PRICE_CELL}` : won(p.price)}{p.rating ? ` · 평점 ${p.rating}` : ''}{p.reviewCount ? ` · 리뷰 ${p.reviewCount.toLocaleString()}` : ''}</div>
 							{p.discontinued ? <span class="soldout">판매 종료</span> : <a class="buy" href={buyHref(p, 'card')} rel="nofollow sponsored noopener" target="_blank">가격·옵션 보기</a>}
 						</div>
 					))}
 				</section>}
-				<div class="body"><slot /></div>
+				<div class="body">{bodyHtml === null ? <slot /> : <Fragment set:html={bodyHtml} />}</div>
 				{faq.length > 0 && (
 					<section class="faq">
 						<h2>자주 묻는 질문</h2>
-						{faq.map((f) => <details><summary>{f.q}</summary><p>{f.a}</p></details>)}
+						{faq.map((f: any) => <details><summary>{f.q}</summary><p>{f.a}</p></details>)}
 					</section>
 				)}
 				{isNew && (
-					<section class="basis" aria-label="가격 기준과 출처">
-						<h2>가격 기준과 출처</h2>
-						<p>가격·평점·리뷰 수는 {checkedLabel} 네이버 쇼핑 판매처 표시를 옮긴 것이며, 이후 바뀔 수 있습니다. 배송비·할인·옵션가는 판매처 페이지에서 확인하세요.</p>
+					<section class="basis" aria-label={hidePrice ? '출처' : '가격 기준과 출처'}>
+						<h2>{hidePrice ? '출처' : '가격 기준과 출처'}</h2>
+						<p>{hidePrice ? '평점·리뷰 수는 네이버 쇼핑 판매처 표시를 옮긴 것이며, 이후 바뀔 수 있습니다. 가격은 날짜·인원·옵션에 따라 달라 적지 않았습니다. 판매처 페이지에서 확인하세요.' : `가격·평점·리뷰 수는 ${checkedLabel} 네이버 쇼핑 판매처 표시를 옮긴 것이며, 이후 바뀔 수 있습니다. 배송비·할인·옵션가는 판매처 페이지에서 확인하세요.`}</p>
 						{hasUnit && <p>{unitLabelAll}당 가격 = 판매가 ÷ 상품명에 적힌 총 수량(묶음 수 × 1개당 수량). 수량 표기가 없는 상품은 '-'로 둡니다.</p>}
 						<p>평점은 판매처 평점이며, 소수점 없이 표시된 값(5.0·4.0 등)은 기본값일 수 있어 표시하지 않습니다. 이 사이트는 상품을 직접 사용해 평가하지 않습니다.</p>
 					</section>
