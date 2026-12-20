@@ -6,6 +6,7 @@ import Footer from '../../components/Footer.astro';
 import Header from '../../components/Header.astro';
 import { SITE_URL, getTravel, getTravelGuides } from '../../lib/site';
 import { effectiveTripStatus, travelCompareNoindex, TRAVEL_COMPARE_BASE } from '../../lib/travel-compare.mjs';
+import { TRAVEL_PRICE_ON, PRICE_CELL, scrubPriceText } from '../../lib/travel-price.mjs';   // TRV-02: 비교 글 카드의 금액 숨김
 import { AUTHOR_NODE, ORGANIZATION } from '../../consts';
 
 const trips = await getTravel();
@@ -30,7 +31,7 @@ const guideCards = (await getTravelGuides())
 	.map((g) => {
 		const on = g.data.products.filter((p: any) => p.status !== 'OFF');
 		const ps = on.map((p: any) => p.price).sort((a: number, b: number) => a - b);
-		return { href: `${TRAVEL_COMPARE_BASE}${g.id}/`, title: g.data.title, image: g.data.heroImage, count: on.length, min: ps[0], max: ps.at(-1) };
+		return { href: `${TRAVEL_COMPARE_BASE}${g.id}/`, title: TRAVEL_PRICE_ON ? g.data.title : scrubPriceText(g.data.title) || g.data.title, image: g.data.heroImage, count: on.length, min: ps[0], max: ps.at(-1) };
 	});
 
 const ld = [
@@ -105,7 +106,7 @@ const ld = [
 								{c.image && <img src={c.image} alt={c.title} loading="lazy" />}
 								<div class="tg-body">
 									<div class="tg-title">{c.title}</div>
-									<div class="tg-meta">상품 {c.count}개 · {won(c.min)}{c.max !== c.min ? `~${won(c.max)}` : ''}</div>
+									<div class="tg-meta">상품 {c.count}개 · {TRAVEL_PRICE_ON ? `${won(c.min)}${c.max !== c.min ? `~${won(c.max)}` : ''}` : `가격은 ${PRICE_CELL}`}</div>
 								</div>
 							</a>
 						))}
