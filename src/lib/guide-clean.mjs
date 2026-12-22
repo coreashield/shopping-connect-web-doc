@@ -10,9 +10,22 @@
 // 되돌리기: GUIDE_CLEAN_SITES 에서 사이트를 빼거나 이 커밋 revert. 원본 md 를 안 건드려서 다음 빌드에 원복된다.
 //   목록은 astro.config.mjs 에서 remark 옵션으로도 넘겨, 목록이 바뀌면 Astro 설정 해시가 바뀌어 콘텐츠 캐시가 비워진다.
 // 1차(family, 12/3 결재)는 개발이 멈춘 채 3차가 먼저 나간다(12/7 대표 지시로 1차 확인 단계 생략). family·style·life 는 별도 결재.
+// CON-12 (2026-12-21 PM B 결재, qa tasks/CON-07/verify_d3_20261221.md 2절): style·family·life 도 켠다 — 공개 화면에
+//   "재료 상품 중"·"A1 보충."·"(작성자 메모, 글 외부) …" 가 그대로 보였다(style 여드름클렌징폼 1110).
+//   본문 어디에 있든 "(작성자 메모, 글 외부)" 로 시작하는 문단은 통째로 뺀다(isWriterMemo, remark-guide-clean.mjs).
+//   OPT-33(TASK-053) 제목 수정 43편은 전부 main·digital·food 라 세 사이트와 겹침 0 — 제외 코드 없음.
+//   되돌리기: 아래 목록에서 세 사이트를 빼거나 CON-12 커밋 revert(원본 md 불변).
 
 /** 정리를 켤 사이트(slug). main = shopping-log.com 본체. */
-export const GUIDE_CLEAN_SITES = ['main', 'digital', 'food'];
+export const GUIDE_CLEAN_SITES = ['main', 'digital', 'food', 'style', 'family', 'life'];
+
+// 생성기가 글 밖에 남긴 메모 문단(편집자에게 하는 말 — "발행 전에 재료 값을 확인해 주세요"). 독자에게 보일 이유가 없다.
+const WRITER_MEMO = /^\s*[(（]\s*작성자 메모\s*,\s*글 외부\s*[)）]/;
+
+/** 문단 글자가 생성기 메모("(작성자 메모, 글 외부) …")로 시작하는가 */
+export function isWriterMemo(text) {
+	return typeof text === 'string' && WRITER_MEMO.test(text);
+}
 
 // 글 → 사이트 판정. src/lib/site.ts SUB_SITES · astro.config.mjs SUB_DEFS 와 같은 규칙(바꾸면 셋 다).
 const GROUP_SINCE = '2026-11-09';
