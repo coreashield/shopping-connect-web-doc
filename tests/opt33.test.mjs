@@ -7,7 +7,8 @@ import { transform } from '@astrojs/compiler';
 import { offRescue, OFF_GUIDE_LABEL, OFF_ALT_LABEL, OFF_NOTICE } from '../src/lib/off-rescue.mjs';
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
-const BASE = 'b78b9df59';   // OPT-33 분기 시점 main — origin/main 으로 비교하면 병합 뒤 항상 실패한다
+// OPT-33 병합 커밋과 그 직전 — 지금 파일이 아니라 OPT-33 이 바꾼 것만 본다(뒤 PR 이 레이아웃을 고쳐도 깨지지 않게, TASK-057 OPT-27 리베이스에서 수정)
+const OPT33 = 'defa634e0';
 const OFF = new Set(['111', '222']);
 const guide = { href: '/guide/g1/', query: '설거지통', n: 7 };
 
@@ -38,9 +39,9 @@ test('OPT-33 BlogPost: /go/ 구매 버튼 5곳 모두 OFF 면 대체 링크·새
 	}
 });
 
-test('OPT-33 검색 노출 보호: <head>·JSON-LD·메타 설명·비교표 위치·discontinued 판정은 분기 전 main 과 같다', () => {
-	const before = execFileSync('git', ['show', `${BASE}:src/layouts/BlogPost.astro`], { encoding: 'utf8' }).split(/\r?\n/);
-	const now = read('src/layouts/BlogPost.astro').split(/\r?\n/);
+test('OPT-33 검색 노출 보호: <head>·JSON-LD·메타 설명·비교표 위치·discontinued 판정은 OPT-33 직전과 같다', () => {
+	const at = (rev) => execFileSync('git', ['show', `${rev}:src/layouts/BlogPost.astro`], { encoding: 'utf8' }).split(/\r?\n/);
+	const before = at(`${OPT33}^`), now = at(OPT33);
 	const head = (ls) => ls.slice(ls.findIndex((l) => l.includes('<html')), ls.findIndex((l) => l.includes('<body')));
 	assert.deepEqual(head(now), head(before));
 	for (const key of ['const discontinued =', 'const productLd', 'const metaDescription', 'availability:', 'application/ld+json', '<CompareTable']) {

@@ -19,6 +19,7 @@ import CompareTable from '../components/CompareTable.astro';
 import { type Facts, trustOf, riskOf, reasonsOf, verdictLine, splitWho } from '../lib/facts';
 import { contentModified } from '../lib/modified';
 import { promoGuideLink } from '../lib/guide-promo.mjs';
+import { rescueBodyHtml } from '../lib/sale-state.mjs';
 
 type Props = CollectionEntry<'blog'>['data'] & {
 	bodyImage?: string;   // 본문 첫 상품 사진(로고 제외) — 대표 이미지가 판매처 로고일 때 대신 쓴다
@@ -36,10 +37,11 @@ type Props = CollectionEntry<'blog'>['data'] & {
 	sections?: { slug: string; title: string; preview: string }[];
 	relatedCards?: { href: string; name: string; thumb?: string; score: number | null; price: number | null }[];
 	offRescue?: { href: string; label: string; notice: string | null } | null;   // 12/21 OPT-33: DB 판매 종료 글의 구매 버튼 대체(src/lib/off-rescue.mjs)
+	revived?: boolean;   // 12/21 OPT-34: 머리말은 판매 종료인데 DB 는 판매 중 → 화면만 판매 중으로(src/lib/sale-state.mjs)
 };
 
 const { title, description: rawDescription, summary, pubDate, updatedDate, heroImage: heroImageRaw, gallery = [], category, relatedPosts = [], hub = null, comparison = null, compareTop = false, faq = [], googleNoindex = false, noindex = false, ads = true, bodyImage,
-	canonicalPath, guideLink = null, facts = null, sections = [], relatedCards = [], offRescue = null, affiliateUrl, productStore, rating, reviewCount, priceCheckedAt, contentRefreshedAt, saleStatus, productId, productName, productPrice, headings = [] } = Astro.props;
+	canonicalPath, guideLink = null, facts = null, sections = [], relatedCards = [], offRescue = null, revived = false, affiliateUrl, productStore, rating, reviewCount, priceCheckedAt, contentRefreshedAt, saleStatus, productId, productName, productPrice, headings = [] } = Astro.props;
 // 12/12 REV-01: 수정일(검색엔진 메타·JSON-LD·화면 "수정")은 본문을 다시 쓴 날만 — 가격 확인일·평점만 바뀐 updatedDate 는 쓰지 않는다(src/lib/modified.ts).
 //   소개(about)처럼 상품 글이 아닌 페이지는 직접 적어 준 updatedDate 를 그대로 쓴다. 가격 기준일·요약 문단의 updatedDate 사용은 그대로.
 const modifiedDate = contentModified({ pubDate, contentRefreshedAt }) ?? ((productName || affiliateUrl) ? undefined : updatedDate);
@@ -61,6 +63,10 @@ const faqLd = faq.length >= 2 ? {
 } : null;
 const fmtWon = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 const discontinued = saleStatus === 'discontinued';
+// 12/21 OPT-34: 화면(본문·버튼)용 판매 종료. 검색용(head·JSON-LD·메타 설명)은 위 discontinued 를 그대로 쓴다.
+const soldOut = discontinued && !revived;
+// 12/21 OPT-34: DB 판매 종료 글은 본문 구매 링크도 버튼과 같은 대체 링크로(판매 중 글은 <slot /> 그대로)
+const rescuedBody = offRescue ? rescueBodyHtml(await Astro.slots.render('default'), { productId, affiliateUrl, rescue: offRescue }) : null;
 
 // 목차(ToC): h2/h3만 — 탐색·구글 점프링크·AI 답추출 유리 (CEO 결정 2026-07-06)
 const toc = (headings || []).filter((h: any) => h.depth === 2 || h.depth === 3);
@@ -386,7 +392,7 @@ const searchTitle = seoTitle({ title, productName });
 		</style>
 	</head>
 
-	<body class:list={[{ 'has-buy-sticky': !!(affiliateUrl && !discontinued) }]}>
+	<body class:list={[{ 'has-buy-sticky': !!(affiliateUrl && !soldOut) }]}>
 		<Header />
 		<main>
 			<nav class="breadcrumb" aria-label="breadcrumb">
@@ -420,7 +426,7 @@ const searchTitle = seoTitle({ title, productName });
 								<a class="r1-badge r1-badge-primary" href={`/category/${catSlug}/`}>{catName}</a>
 								{leafCat && <span class="r1-badge r1-badge-light">{leafCat}</span>}
 								{productStore && <span class="r1-badge r1-badge-violet">{productStore}</span>}
-								{(discontinued || offRescue) ? <span class="r1-badge r1-badge-red">판매 종료</span> : affiliateUrl && <span class="r1-badge r1-badge-green">판매중</span>}
+								{(soldOut || offRescue) ? <span class="r1-badge r1-badge-red">판매 종료</span> : affiliateUrl && <span class="r1-badge r1-badge-green">판매중</span>}
 							</div>
 							<h1>{title}</h1>
 							{productName && productName !== title && <p class="r1-pd-brand">{productName}</p>}
@@ -428,7 +434,7 @@ const searchTitle = seoTitle({ title, productName });
 							    제목 아래 첫 글이 상품 소개가 되도록 설명을 여기 둔다. 화면에서는 3줄까지만 보인다. */}
 							{description && <p class="r1-pd-lead">{description}</p>}
 							{facts && <p class="r1-pd-line">{verdictLine(facts.score)}</p>}
-							{productPrice && !discontinued ? (
+							{productPrice && !soldOut ? (
 								<p class="r1-pd-price"><strong>{fmtWon(productPrice)}</strong>{facts?.orig && <s>{fmtWon(facts.orig)}</s>}{facts?.discount && <span class="r1-off">{facts.discount}% 할인</span>}{priceDateLabel && <small>{priceDateLabel} 기준</small>}</p>
 							) : null}
 							{(shownRating || shownReviews > 0) && (
@@ -443,9 +449,9 @@ const searchTitle = seoTitle({ title, productName });
 									<div><span class="r1-badge r1-badge-primary">{facts.label}</span><p>리뷰 신뢰도 {trustOf(facts.reviews)} · 리스크 {riskOf(facts.score)}</p></div>
 								</div>
 							)}
-							{cheapRank && !discontinued && <p class="r1-rank">{cheapRank.label} {cheapRank.groupSize}개 중 {cheapRank.rank === 1 ? '가장 저렴' : `${cheapRank.rank}번째로 저렴`}</p>}
+							{cheapRank && !soldOut && <p class="r1-rank">{cheapRank.label} {cheapRank.groupSize}개 중 {cheapRank.rank === 1 ? '가장 저렴' : `${cheapRank.rank}번째로 저렴`}</p>}
 							{hashtags.length > 0 && <p class="r1-tags">{hashtags.map((k) => <span>#{k}</span>)}</p>}
-							{affiliateUrl && !discontinued ? (
+							{affiliateUrl && !soldOut ? (
 								<>
 									{offRescue?.notice && <p class="r1-fine r1-off-notice">{offRescue.notice}</p>}
 									<a class="r1-btn r1-btn-primary r1-btn-buy" id="buy-main" href={offRescue ? offRescue.href : posHref(buyHref, "card")} target={offRescue ? undefined : "_blank"} rel={offRescue ? undefined : "nofollow sponsored noopener"} data-pos={offRescue ? "off_card" : undefined}>{offRescue ? offRescue.label : buyLabel}</a>
@@ -453,7 +459,7 @@ const searchTitle = seoTitle({ title, productName });
 									{/* 11/16: 제휴 고지는 페이지 맨 위 한 줄(r1-disc-line)에 있다 — 같은 문장이 카드 안에 또 있어 검색 결과 설명란에 실렸다 */}
 									{!offRescue && <p class="r1-fine r1-fine-base">가격·배송비·재고는 판매처 표시가 기준입니다.</p>}
 								</>
-							) : discontinued ? (
+							) : soldOut ? (
 								<p class="r1-fine">이 상품은 판매처 페이지가 삭제되어 현재 구매할 수 없습니다. {guideLink ? "아래 비교 가이드나" : "아래"} "함께 보면 좋은 글"에서 같은 주제의 다른 상품을 확인하세요.</p>
 							) : null}
 							{promoGuide && <p class="r1-guide-promo"><a href={promoGuide.href} data-pos="guide_promo">{promoGuide.label} →</a></p>}
@@ -465,7 +471,7 @@ const searchTitle = seoTitle({ title, productName });
 							<section class="r1-kcard r1-tint-green">
 								<h2 class="r1-kh"><span class="r1-kh-ic r1-ic-green">✓</span>사도 되는 이유</h2>
 								<ul class="r1-dots">{reasons.map((x) => <li>{x}</li>)}</ul>
-								{affiliateUrl && !discontinued && <a class="r1-btn r1-btn-light r1-btn-sm" href={offRescue ? offRescue.href : posHref(buyHref, "reason")} target={offRescue ? undefined : "_blank"} rel={offRescue ? undefined : "nofollow sponsored noopener"} data-pos={offRescue ? "off_reason" : undefined}>{offRescue ? offRescue.label : buyLabel}</a>}
+								{affiliateUrl && !soldOut && <a class="r1-btn r1-btn-light r1-btn-sm" href={offRescue ? offRescue.href : posHref(buyHref, "reason")} target={offRescue ? undefined : "_blank"} rel={offRescue ? undefined : "nofollow sponsored noopener"} data-pos={offRescue ? "off_reason" : undefined}>{offRescue ? offRescue.label : buyLabel}</a>}
 							</section>
 							<section class="r1-kcard r1-tint-orange">
 								<h2 class="r1-kh"><span class="r1-kh-ic r1-ic-orange">!</span>구매 전 확인하세요</h2>
@@ -510,7 +516,7 @@ const searchTitle = seoTitle({ title, productName });
 								{facts && <div><dt>리뷰 신뢰도</dt><dd>리뷰 신뢰도 {trustOf(facts.reviews)}</dd></div>}
 								{(facts?.reviews || reviewCount) && <div><dt>총 리뷰</dt><dd>{(facts?.reviews ?? reviewCount ?? 0).toLocaleString('ko-KR')}개</dd></div>}
 								<div><dt>평균 평점</dt><dd>{shownRating ? shownRating.toFixed(1) : '-'}</dd></div>
-								<div><dt>판매 상태</dt><dd>{(discontinued || offRescue) ? '판매 종료' : '판매중'}</dd></div>
+								<div><dt>판매 상태</dt><dd>{(soldOut || offRescue) ? '판매 종료' : '판매중'}</dd></div>
 							</dl>
 						</section>
 					</div>
@@ -527,7 +533,7 @@ const searchTitle = seoTitle({ title, productName });
 									{sections.map((x) => <a class="r1-jcard" href={`#${x.slug}`}><b>{x.title}<i aria-hidden="true">›</i></b><span>{x.preview}</span></a>)}
 								</div>
 							)}
-							{guideLink && <p class="guide-link"><a href={guideLink.href}>{discontinued ? `판매 중인 ${guideLink.query} ${guideLink.n}종 비교 보기 →` : `${guideLink.query} ${guideLink.n}종 비교 보기 →`}</a></p>}
+							{guideLink && <p class="guide-link"><a href={guideLink.href}>{soldOut ? `판매 중인 ${guideLink.query} ${guideLink.n}종 비교 보기 →` : `${guideLink.query} ${guideLink.n}종 비교 보기 →`}</a></p>}
 						</section>
 					)}
 					{isProduct && comparison && productPrice && <PricePosition comparison={comparison} price={productPrice} dateLabel={priceDateLabel} />}
@@ -559,8 +565,8 @@ const searchTitle = seoTitle({ title, productName });
 						)}
 						{/* 12/7 INC-01 조치1(INCA-01): 시험군 글만 비교표를 요약 카드 바로 아래(본문 위)로. 판정 1/9 중간·2/8 최종, 되돌리기 = src/data/inc01_compare_top.json 의 test 비우기 */}
 						{comparison && compareTop && <CompareTable comparison={comparison} posHref={posHref} />}
-						<slot />
-						{affiliateUrl && !discontinued && (
+						{rescuedBody !== null ? <Fragment set:html={rescuedBody} /> : <slot />}
+						{affiliateUrl && !soldOut && (
 							<div class="buy-cta buy-cta-bottom" id="buy-bottom">
 								<a class="buy-btn" href={offRescue ? offRescue.href : posHref(buyHref, "bottom")} target={offRescue ? undefined : "_blank"} rel={offRescue ? undefined : "nofollow sponsored noopener"} data-pos={offRescue ? "off_bottom" : undefined}>
 									{offRescue ? offRescue.label : buyLabel}
@@ -598,7 +604,7 @@ const searchTitle = seoTitle({ title, productName });
 								<dl class="r1-kv">{facts.spec.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 							</section>
 						)}
-						{affiliateUrl && !discontinued && (
+						{affiliateUrl && !soldOut && (
 							<a class="r1-btn r1-btn-primary r1-btn-buy" href={offRescue ? offRescue.href : posHref(buyHref, "side")} target={offRescue ? undefined : "_blank"} rel={offRescue ? undefined : "nofollow sponsored noopener"} data-pos={offRescue ? "off_side" : undefined}>{offRescue ? offRescue.label : productPrice ? `${fmtWon(productPrice)} · ${buyLabel}` : buyLabel}</a>
 						)}
 					</aside>
@@ -606,7 +612,7 @@ const searchTitle = seoTitle({ title, productName });
 			</div>
 			{/* 모바일 고정 버튼: 위 카드 버튼이 화면에 없으면(아직 아래에 있거나 지나쳤거나) 보이고, 맨 아래 버튼이 보이면 숨는다.
 			    12/12 REV-03: 예전에는 카드 버튼을 지나친 뒤에만 떠서, 버튼이 첫 화면 아래에 있는 글은 구매 버튼이 하나도 안 보였다 */}
-			{affiliateUrl && !discontinued && (
+			{affiliateUrl && !soldOut && (
 				<div class="buy-sticky" id="buy-sticky">
 					<span class="buy-sticky-price">{productPrice ? fmtWon(productPrice) : (productName || title)}{priceDateLabel && productPrice && <small>{priceDateLabel} 기준 · 판매처 가격 우선</small>}</span>
 					<a href={offRescue ? offRescue.href : posHref(buyHref, "sticky")} target={offRescue ? undefined : "_blank"} rel={offRescue ? undefined : "nofollow sponsored noopener"} data-pos={offRescue ? "off_sticky" : undefined}>{offRescue ? '판매 종료 · 대안 보기' : buyLabel}</a>
