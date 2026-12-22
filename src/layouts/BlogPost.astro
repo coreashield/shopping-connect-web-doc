@@ -8,7 +8,7 @@ import FormattedDate from '../components/FormattedDate.astro';
 import Header from '../components/Header.astro';
 import { categorySlug, topCategory } from '../lib/categories';
 import { AUTHOR_DISPLAY_NAME, SITE_TITLE } from '../consts';
-import { answerParagraph } from '../lib/summary';
+import { answerParagraph, revivedAnswer } from '../lib/summary';
 import { CURRENT_SUB } from '../lib/site';
 import { priceValidUntil } from '../lib/offer-valid.mjs';
 import type { Comparison } from '../lib/compare';
@@ -55,6 +55,8 @@ const heroImage = gallery[0] ?? ((typeof heroImageRaw === 'string' && isLogoImag
 //   + 같은 분류 가격 순위 문장(2026-09-28): 판매 페이지에 없는, 이 사이트만 가진 비교 사실
 //   11/22 OPT-06: food 사이트만 — 가격 확인일이 오래된 글은 "YYYY년 M월 기준" 머리말 대신 가격 위치 문장 먼저, 확인 날짜는 맨 뒤(src/lib/summary.ts)
 const answer = answerParagraph(summary, { productPrice, rating, reviewCount, priceCheckedAt, saleStatus, productStore, pubDate, updatedDate }, comparison?.sentence, CURRENT_SUB?.slug === 'food');
+// 12/22 OPT-35: 화면 "한 줄 정리" 카드용. 되살림 글만 판매 중 문장, 나머지는 answer 그대로. JSON-LD(abstract)는 위 answer 를 계속 쓴다(MKT-11 보호)
+const screenAnswer = revived ? revivedAnswer(summary, productPrice) : answer;
 // FAQPage: 본문에 실제로 보이는 질문-답만. 2개 미만이면 넣지 않는다
 const faqLd = faq.length >= 2 ? {
 	'@context': 'https://schema.org',
@@ -527,7 +529,7 @@ const searchTitle = seoTitle({ title, productName });
 					{isProduct && (
 						<section class="r1-kcard r1-judge">
 							<h2 class="r1-kh">리뷰 기반 구매 판단</h2>
-							{answer && <a class="r1-jcard r1-jcard-wide" href="#article"><b>📋 {productName || title} 한 줄 정리</b><span>{answer}</span></a>}
+							{screenAnswer && <a class="r1-jcard r1-jcard-wide" href="#article"><b>📋 {productName || title} 한 줄 정리</b><span>{screenAnswer}</span></a>}
 							{sections.length > 0 && (
 								<div class="r1-jgrid">
 									{sections.map((x) => <a class="r1-jcard" href={`#${x.slug}`}><b>{x.title}<i aria-hidden="true">›</i></b><span>{x.preview}</span></a>)}
