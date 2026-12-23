@@ -99,3 +99,12 @@ export function answerParagraph(summary: string | undefined, f: PriceFacts, posi
 	}
 	return [keyAnswer(summary, f), positionSentence].filter(Boolean).join(' ');
 }
+
+/** 12/22 OPT-35(PM B 결재): 되살림 글(머리말 판매 종료·DB 판매 중)의 화면 "한 줄 정리" 문장. JSON-LD 는 answerParagraph 그대로.
+ *  기준월은 붙이지 않는다 — 이 글들의 priceCheckedAt 은 판매처 페이지가 삭제됐다고 본 날일 수 있어 가격 확인일로 쓸 수 없다. */
+export function revivedAnswer(summary: string | undefined, productPrice: number | undefined): string {
+	const sale = productPrice && productPrice > 0
+		? `현재 판매 중인 상품이며, 이 글에 적힌 판매가는 ${productPrice.toLocaleString('ko-KR')}원이다. 실제 가격은 판매처 표시가 기준이다.`
+		: '현재 판매 중인 상품이며, 가격은 판매처 표시가 기준이다.';
+	return [cleanSummary(summary), sale].filter(Boolean).join(' ');
+}
