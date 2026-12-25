@@ -565,8 +565,9 @@ const searchTitle = seoTitle({ title, productName });
 								<ul>{toc.map((h: any) => <li class={h.depth === 3 ? 'toc-sub' : ''}><a href={`#${h.slug}`}>{h.text}</a></li>)}</ul>
 							</nav>
 						)}
-						{/* 12/7 INC-01 조치1(INCA-01): 시험군 글만 비교표를 요약 카드 바로 아래(본문 위)로. 판정 1/9 중간·2/8 최종, 되돌리기 = src/data/inc01_compare_top.json 의 test 비우기 */}
-						{comparison && compareTop && <CompareTable comparison={comparison} posHref={posHref} />}
+						{/* 12/7 INC-01 조치1(INCA-01): 시험군 글만 비교표를 요약 카드 바로 아래(본문 위)로. 판정 1/9 중간·2/8 최종, 되돌리기 = src/data/inc01_compare_top.json 의 test 비우기.
+						    12/25 OPS-32: 판매 종료 상품을 빼고 이 글 한 줄만 남으면 표 대신 본문 링크(#compare-title)의 도착 지점만 둔다(아래 본문 뒤 자리도 같음) */}
+						{comparison && compareTop && (comparison.rows.length > 1 ? <CompareTable comparison={comparison} posHref={posHref} /> : <span id="compare-title"></span>)}
 						{rescuedBody !== null ? <Fragment set:html={rescuedBody} /> : <slot />}
 						{affiliateUrl && !soldOut && (
 							<div class="buy-cta buy-cta-bottom" id="buy-bottom">
@@ -577,7 +578,7 @@ const searchTitle = seoTitle({ title, productName });
 							</div>
 						)}
 						{/* 10/26: 다른 상품 가격 비교표는 본문·구매 버튼 다음 — 본문보다 먼저 "가격 보기" 5개가 나와 독자가 이 상품을 읽기 전에 다른 상품으로 빠졌다 */}
-						{comparison && !compareTop && <CompareTable comparison={comparison} posHref={posHref} />}
+						{comparison && !compareTop && (comparison.rows.length > 1 ? <CompareTable comparison={comparison} posHref={posHref} /> : <span id="compare-title"></span>)}
 						{relatedPosts.length > 0 && (
 							<aside class="related">
 								<h2>함께 보면 좋은 글</h2>

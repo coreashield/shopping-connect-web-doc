@@ -3,7 +3,9 @@
 //   2026-12-07 INC-01 조치1(업무 INCA-01, PM 조건부 승인): 시험군 글은 이 표를 요약 카드 바로 아래(본문 위)에,
 //   나머지 글은 지금처럼 본문·구매 버튼 다음에 그린다. 위치만 다르고 내용은 같아야 하므로 BlogPost 에서 표를 떼어 컴포넌트로 뺐다.
 //   스타일은 BlogPost.astro 에 있던 .compare 규칙을 그대로 옮겼다(.sr-only 는 global.css).
+//   12/25 OPS-32: 판매 종료 상품이 빠진 표에만 안내 한 줄(src/lib/compare-off-rule.mjs). 안 빠진 표의 HTML 이 전과 한 글자도 안 바뀌게 </p> 바로 뒤에 붙였다.
 import type { Comparison } from '../lib/compare';
+import { OFF_DROP_NOTE } from '../lib/compare-off-rule.mjs';
 
 interface Props {
 	comparison: Comparison;
@@ -18,7 +20,7 @@ const fmtWon = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 	<p class="compare-note">
 		쇼핑로그가 정리한 {comparison.label} 상품 {comparison.groupSize}개 중 이 상품과 가격대가 가까운 상품입니다.
 		가격은 기준일의 판매가이며 현재 가격은 판매처에서 확인하세요.
-	</p>
+	</p>{comparison.offDropped > 0 && <p class="compare-note">{OFF_DROP_NOTE}</p>}
 	<div class="compare-wrap">
 		<table>
 			<thead>

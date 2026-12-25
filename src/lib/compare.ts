@@ -4,6 +4,9 @@
 //   "이 상품이 같은 분류에서 어느 가격대인가"를 계산해 요약 문장과 비교표로 보여 준다.
 //   추정·보정 없음. 가격 없는 글·판매 종료 글은 비교에서 뺀다.
 import type { CollectionEntry } from 'astro:content';
+import { CURRENT_SUB } from './site';
+import { OFF_PRODUCTS } from './off-products';
+import { pickNear } from './compare-off-rule.mjs';
 
 type Post = CollectionEntry<'blog'>;
 
@@ -26,6 +29,7 @@ export interface Comparison {
 	min: number;
 	max: number;
 	rows: CompareRow[];   // 이 글 + 가격이 가까운 상품들, 가격 오름차순
+	offDropped: number;   // 12/25 OPS-32: 판매 종료라 표에서 뺀 상품 수(1 이상이면 표에 안내 한 줄)
 	sentence: string;
 }
 
@@ -98,9 +102,9 @@ export function compareForPost(post: Post, posts: Post[]): Comparison | null {
 			return i;
 		};
 		const dist = (p: Post) => Math.abs(Math.log(p.data.productPrice! / price));
-		const near = [...members]
-			.sort((a, b) => shared(b) - shared(a) || dist(a) - dist(b))
-			.slice(0, TABLE_ROWS - 1);
+		const sorted = [...members].sort((a, b) => shared(b) - shared(a) || dist(a) - dist(b));
+		// 12/25 OPS-32: 켠 사이트만 판매 종료 상품을 빼고 고른다(위 all·rank·median 은 거르기 전 그대로 — src/lib/compare-off-rule.mjs)
+		const { near, dropped } = pickNear(sorted, { limit: TABLE_ROWS - 1, site: CURRENT_SUB?.slug, off: OFF_PRODUCTS, pidOf });
 		const toRow = (p: Post, current: boolean): CompareRow => ({
 			id: p.id, name: shortName(p), store: p.data.productStore, price: p.data.productPrice!,
 			// 가격 확인일이 없으면 가격을 가져온 시점인 수정일·발행일 (요약 문장의 기준 연월과 같은 규칙)
@@ -115,7 +119,7 @@ export function compareForPost(post: Post, posts: Post[]): Comparison | null {
 		const vsMedian = diff === 0 ? '중간값과 같다' : `중간값 ${won(median)}보다 ${Math.abs(diff)}% ${diff < 0 ? '낮다' : '높다'}`;
 		const sentence = `쇼핑로그가 정리한 ${label} 상품 ${all.length}개 중 판매가가 ${rank}번째로 낮고, ${vsMedian}(최저 ${won(all[0])}, 최고 ${won(all[all.length - 1])}).`;
 
-		return { label, groupSize: all.length, rank, median, min: all[0], max: all[all.length - 1], rows, sentence };
+		return { label, groupSize: all.length, rank, median, min: all[0], max: all[all.length - 1], rows, offDropped: dropped, sentence };
 	}
 	return null;
 }
