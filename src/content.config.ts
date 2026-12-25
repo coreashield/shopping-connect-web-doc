@@ -59,7 +59,8 @@ const guides = defineCollection({
 		faq: z.array(z.object({ q: z.string(), a: z.string() })).optional(),
 		// 10/5 새 형식 가이드(있으면 첫 화면 = 고지 → 결론 → 상황별 추천 ≤3 → 비교표). 없으면 옛 배치 그대로.
 		verdict: z.string().optional(),
-		picks: z.array(z.object({ productId: z.string(), label: z.string(), reason: z.string() })).max(3).optional(),
+		// 12/25 OPS-34(PM B 결재): 생성기가 추천을 전부 거르면 'picks:' 가 값 없이(null) 남아 빌드 전체가 멈췄다 → null 은 빈 배열로 받는다
+		picks: z.array(z.object({ productId: z.string(), label: z.string(), reason: z.string() })).max(3).nullable().transform((v) => v ?? []).optional(),
 		priceCheckedAt: z.string().optional(),
 	}),
 });
