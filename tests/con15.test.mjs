@@ -14,7 +14,8 @@ const hist = (byDay) => {
 	return { items };
 };
 const H = hist([['2026-12-22', 69], ['2026-12-23', WRITE_MIN], ['2026-12-24', 4], ['2026-12-25', WRITE_MIN + 1]]);
-const G = { slug: 'digital-청소기-유선청소기-20261111', category: '디지털/가전>청소기>유선청소기', pubDate: new Date('2026-11-11'), changed: true, writtenAt: '2026-11-11', loadedAt: '2026-12-25', history: H };
+// 실제 글 주소를 쓰지 않는다 — HOLD_SLUGS(조건 7)에 들어가도 이 시험이 깨지지 않게
+const G = { slug: 'digital-시험용-가이드-20261111', category: '디지털/가전>청소기>유선청소기', pubDate: new Date('2026-11-11'), changed: true, writtenAt: '2026-11-11', loadedAt: '2026-12-25', history: H };
 
 test('조건 1: 가격 날짜 = 가격 쓰기가 마지막으로 성공한 날. 실패한 날에는 앞으로 가지 않는다', () => {
 	assert.equal(lastPriceWriteDay(H, '2026-12-25'), '2026-12-25');
