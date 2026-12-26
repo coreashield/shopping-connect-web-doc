@@ -10,6 +10,8 @@ import { applyGuidePrices, sortTableRows } from '../lib/guide-prices.mjs';
 import { fixTravelClaims } from '../lib/travel-claims.mjs';
 import { TRAVEL_PRICE_ON, PRICE_CELL, PRICE_NOTE, hideProductPrices, hideTravelPrices, scrubPriceHtml } from '../lib/travel-price.mjs';
 import guidePrices from '../data/guide_prices.json';
+import { guideTextDate } from '../lib/guide-text-date.mjs';
+import priceHistory from '../data/price_history.json';
 
 type MoreLink = { href: string; title: string };
 // OPT-29: basePath·noindex·isTravel 은 여행 비교 가이드(/travel/compare/)용(isTravel: 카드·표 상품 사진, 표 머리 '코스·특징'). 기본값이면 기존 /guide/ 와 출력이 같다.
@@ -41,6 +43,8 @@ const unitText = (p: any) => (p.unitPrice ? `${p.unitLabel || '1개'}당 ${p.uni
 const tableRows = sortTableRows(products, hasUnit);   // 판매 종료는 맨 아래(그 밖 순서는 전과 같다)
 const checked = priceCheckedAt || pubDate.toISOString().slice(0, 10);
 const checkedLabel = `${Number(checked.slice(5, 7))}월 ${Number(checked.slice(8, 10))}일`;
+// CON-15 (12/25): 가격이 바뀐 digital 새 틀 가이드만 — 표·카드 금액은 가격 쓰기가 마지막으로 성공한 날, 글 속 금액은 글을 쓴 날(원본 priceCheckedAt)로 적는다. 대상이 아니면 null → 전과 같은 문구
+const dated = isNew && !isTravel ? guideTextDate({ slug, category, pubDate, changed: gp.changed, writtenAt: rawChecked, loadedAt: priceCheckedAt, history: priceHistory }) : null;
 const won = (n: number) => `${Math.round(n / 10000)}만원대`;
 const ld = [
 	{ '@context': 'https://schema.org', '@type': 'BlogPosting', headline: title, description, datePublished: pubDate.toISOString(), dateModified: (updatedDate ?? pubDate).toISOString(), mainEntityOfPage: url, image: heroImage, author: AUTHOR_NODE, publisher: ORGANIZATION },
@@ -117,7 +121,7 @@ const disclosure = '이 글에는 제휴 링크가 포함되어 있으며, 구�
 				{isNew && (
 					<>
 						<section class="verdict" aria-label="결론"><p>{verdict}</p></section>
-						{!hidePrice && gp.changed && <p class="price-note">※ 아래 비교표와 카드의 가격·판매 상태는 {checkedLabel} 기준 최신 정보입니다.</p>}
+						{dated ? <p class="price-note">{dated.note}</p> : !hidePrice && gp.changed && <p class="price-note">※ 아래 비교표와 카드의 가격·판매 상태는 {checkedLabel} 기준 최신 정보입니다.</p>}
 						{pickRows.length > 0 && (
 							<section class="picks" aria-label="상황별 추천">
 								{pickRows.map(({ pick, p }) => (
@@ -126,14 +130,14 @@ const disclosure = '이 글에는 제휴 링크가 포함되어 있으며, 구�
 										<div class="pick-label">{pick.label}</div>
 										<div class="pick-name">{p.name}</div>
 										<div class="pick-reason">{pick.reason}</div>
-										<div class="pick-price">{hidePrice ? `가격은 ${PRICE_CELL}` : `${p.price.toLocaleString('ko-KR')}원${unitText(p) ? ` · ${unitText(p)}` : ''}`}</div>
+										<div class="pick-price">{hidePrice ? `가격은 ${PRICE_CELL}` : `${dated && p.priceChanged ? dated.pick : ''}${p.price.toLocaleString('ko-KR')}원${unitText(p) ? ` · ${unitText(p)}` : ''}`}</div>
 										<a class="buy" href={buyHref(p, 'pick')} rel="nofollow sponsored noopener" target="_blank">네이버에서 현재 가격 보기</a>
 									</div>
 								))}
 							</section>
 						)}
 						<h2 id="compare-table">{query} {products.length}종 비교표</h2>
-						<p class="table-note">{hidePrice ? PRICE_NOTE : `${hasUnit ? `${unitLabelAll}당 가격이 낮은 순` : '가격이 낮은 순'} · 가격은 ${checkedLabel} 판매처 표시 기준(배송비 별도일 수 있음)`}</p>
+						<p class="table-note">{hidePrice ? PRICE_NOTE : `${hasUnit ? `${unitLabelAll}당 가격이 낮은 순` : '가격이 낮은 순'} · ${dated ? dated.table : `가격은 ${checkedLabel} 판매처 표시 기준`}(배송비 별도일 수 있음)`}</p>
 						<div class="ctable-wrap">
 							<table class="ctable">
 								<thead><tr><th>상품</th><th>가격</th>{hasUnit && <th>{unitLabelAll}당</th>}{hasSpec && <th>{isTravel ? '코스·특징' : '규격'}</th>}<th>판매처 평점</th><th></th></tr></thead>
@@ -173,7 +177,7 @@ const disclosure = '이 글에는 제휴 링크가 포함되어 있으며, 구�
 				{isNew && (
 					<section class="basis" aria-label={hidePrice ? '출처' : '가격 기준과 출처'}>
 						<h2>{hidePrice ? '출처' : '가격 기준과 출처'}</h2>
-						<p>{hidePrice ? '평점·리뷰 수는 네이버 쇼핑 판매처 표시를 옮긴 것이며, 이후 바뀔 수 있습니다. 가격은 날짜·인원·옵션에 따라 달라 적지 않았습니다. 판매처 페이지에서 확인하세요.' : `가격·평점·리뷰 수는 ${checkedLabel} 네이버 쇼핑 판매처 표시를 옮긴 것이며, 이후 바뀔 수 있습니다. 배송비·할인·옵션가는 판매처 페이지에서 확인하세요.`}</p>
+						<p>{hidePrice ? '평점·리뷰 수는 네이버 쇼핑 판매처 표시를 옮긴 것이며, 이후 바뀔 수 있습니다. 가격은 날짜·인원·옵션에 따라 달라 적지 않았습니다. 판매처 페이지에서 확인하세요.' : dated ? dated.basis : `가격·평점·리뷰 수는 ${checkedLabel} 네이버 쇼핑 판매처 표시를 옮긴 것이며, 이후 바뀔 수 있습니다. 배송비·할인·옵션가는 판매처 페이지에서 확인하세요.`}</p>
 						{hasUnit && <p>{unitLabelAll}당 가격 = 판매가 ÷ 상품명에 적힌 총 수량(묶음 수 × 1개당 수량). 수량 표기가 없는 상품은 '-'로 둡니다.</p>}
 						<p>평점은 판매처 평점이며, 소수점 없이 표시된 값(5.0·4.0 등)은 기본값일 수 있어 표시하지 않습니다. 이 사이트는 상품을 직접 사용해 평가하지 않습니다.</p>
 					</section>
