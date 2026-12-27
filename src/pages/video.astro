@@ -5,6 +5,8 @@ import Header from '../components/Header.astro';
 import { SITE_TITLE } from '../consts';
 import products from '../data/video_products.json';
 
+// 12/27 CON-13(PM B 결재): 버튼 문구를 상품 글과 같은 '현재 가격 확인하기'로 — 다른 판매처와 비교한 값이 아니다(대표 결정 11/8).
+
 const items = [...products].sort((a, b) => (a.date < b.date ? 1 : -1));
 const fmtPrice = (n) => (n > 0 ? n.toLocaleString('ko-KR') + '원' : '');
 const fmtDate = (d) => {
@@ -136,7 +138,7 @@ const fmtDate = (d) => {
 								<span class="name">{p.name}</span>
 								{fmtPrice(p.price) && <span class="price">{fmtPrice(p.price)}</span>}
 								<a class="buy" href={p.link} target="_blank" rel="nofollow sponsored noopener">
-									최저가 확인하기
+									현재 가격 확인하기
 								</a>
 							</div>
 						</li>
