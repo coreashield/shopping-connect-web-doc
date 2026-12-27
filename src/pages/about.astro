@@ -5,6 +5,7 @@ import { AUTHOR_NODE, AUTHOR_PERSON, CONTACT_EMAIL, ORGANIZATION, ORGANIZATION_S
 
 // GEO: 소개 페이지는 조직·저자 엔티티의 "홈"이다. BlogPosting.author/publisher 가 가리키는
 //   @id 노드를 여기서 본문(JSON-LD)으로 한 번 더 선언해 엔티티를 고정한다.
+// 12/27 CON-13(PM B 결재): 가격대 비교 항목 이름을 주제 페이지 칸(최저·중간값·최고)에 맞췄다(대표 결정 11/8).
 const orgLd = { '@context': 'https://schema.org', ...ORGANIZATION };
 const authorLd = AUTHOR_PERSON ? { '@context': 'https://schema.org', ...AUTHOR_NODE } : null;
 const handle = (u: string) => u.match(/@[^/]+/)?.[0] ?? (u.match(/\/([^/]+)\/?$/)?.[1] ? '@' + u.match(/\/([^/]+)\/?$/)![1] : '');
@@ -33,7 +34,7 @@ const channelName = (u: string) => (u.includes('youtube.com') ? '유튜브' : u.
 		<li>상품 정의·가격·장점·추천 대상을 한 문단으로 정리한 요약</li>
 		<li>제품의 핵심 특징과 어떤 사람에게 잘 맞는지(용도·상황)</li>
 		<li>구매 전 자주 묻는 질문(FAQ)</li>
-		<li>같은 주제 상품의 가격대 비교(최저가·중간값·최고가·판매처 수)</li>
+		<li>같은 주제 상품의 가격대 비교(최저·중간값·최고·판매처 수)</li>
 	</ul>
 
 	<h2>작성 기준</h2>
