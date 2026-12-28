@@ -11,7 +11,7 @@ import { fixTravelClaims } from '../lib/travel-claims.mjs';
 import { TRAVEL_PRICE_ON, PRICE_CELL, PRICE_NOTE, hideProductPrices, hideTravelPrices, scrubPriceHtml } from '../lib/travel-price.mjs';
 import guidePrices from '../data/guide_prices.json';
 import { isLogoImage, isProductPhoto } from '../lib/snippet';
-import { trustLine, topProduct, shortName, stickyAction } from '../lib/guide-conv.mjs';
+import { trustLine, topProduct, shortName, stickyAction, sizedPhoto } from '../lib/guide-conv.mjs';
 
 type MoreLink = { href: string; title: string };
 // OPT-29: basePath·noindex·isTravel 은 여행 비교 가이드(/travel/compare/)용(isTravel: 카드·표 상품 사진, 표 머리 '코스·특징'). 기본값이면 기존 /guide/ 와 출력이 같다.
@@ -55,6 +55,8 @@ const disclosure = '이 글에는 제휴 링크가 포함되어 있으며, 구�
 //   head 영역(제목·설명·JSON-LD·스타일)은 그대로 — tests/conv01.test.mjs 가 이 블록과 위 import 2줄을 뺀 head 끝까지를 고정값과 비교한다.
 //   사진은 상품 사진 파일명 규칙(isProductPhoto)이면서 로고·배너(isLogoImage)가 아닐 때만. 여행 글은 기존 isTravel 사진 태그 그대로.
 //   바닥글은 아래 여백 6em 이 있어 두 줄 하단 바(약 76px, 바닥에서 12px)가 글자를 가리지 않는다.
+//   사진 주소는 보이는 크기의 축소본(카드 640, 표 300 — sizedPhoto). 하단 바: 판매 중 추천 상품이 있으면 그 상품의 구매 링크(pos=sticky,
+//   여행 가격 숨김 그대로), 없으면 예전처럼 비교표로. 템플릿에 주석 줄을 두면 옛 형식 글 HTML 에 공백이 1칸 늘어 설명은 여기 둔다.
 const showPhoto = (p: any) => isProductPhoto(p.image) && !isLogoImage(p.image);
 const topPick: any = topProduct(pickRows, tableRows);
 // ── CONV-01 끝
@@ -132,7 +134,7 @@ const topPick: any = topProduct(pickRows, tableRows);
 								{pickRows.map(({ pick, p }) => (
 									<div class="pick">
 										{isTravel && <img src={p.image} alt={p.name} loading="lazy" class="pick-img" />}
-										{!isTravel && showPhoto(p) && <img src={p.image} alt={p.name} loading="lazy" decoding="async" class="pick-img" style="object-fit:contain;background:#fff" onerror="this.style.display='none'" />}
+										{!isTravel && showPhoto(p) && <img src={sizedPhoto(p.image, 640)} alt={p.name} loading="lazy" decoding="async" class="pick-img" style="object-fit:contain;background:#fff" onerror="this.style.display='none'" />}
 										<div class="pick-label">{pick.label}</div>
 										<div class="pick-name">{p.name}</div>
 										{trustLine(p) && <div class="pick-price">{trustLine(p)}</div>}
@@ -151,7 +153,7 @@ const topPick: any = topProduct(pickRows, tableRows);
 								<tbody>
 									{tableRows.map((p) => (
 										<tr id={`p${products.indexOf(p) + 1}`}>
-											<td class="tname">{isTravel && <img src={p.image} alt="" loading="lazy" width="56" height="44" class="tbl-img" />}{!isTravel && showPhoto(p) && <img src={p.image} alt="" loading="lazy" decoding="async" width="48" height="48" class="tbl-img" onerror="this.style.display='none'" />}{p.name}</td>
+											<td class="tname">{isTravel && <img src={p.image} alt="" loading="lazy" width="56" height="44" class="tbl-img" />}{!isTravel && showPhoto(p) && <img src={sizedPhoto(p.image, 300)} alt="" loading="lazy" decoding="async" width="48" height="48" class="tbl-img" onerror="this.style.display='none'" />}{p.name}</td>
 											<td class="num">{hidePrice ? PRICE_CELL : `${p.price.toLocaleString('ko-KR')}원`}</td>
 											{hasUnit && <td class="num">{p.unitPrice ? `${p.unitPrice.toLocaleString('ko-KR')}원` : '-'}</td>}
 											{hasSpec && <td>{p.spec || '-'}</td>}
@@ -203,7 +205,6 @@ const topPick: any = topProduct(pickRows, tableRows);
 					</nav>
 				)}
 			</article>
-			{/* CONV-01: 판매 중 추천 상품이 있으면 그 상품의 구매 링크(pos=sticky, 여행 가격 숨김 그대로), 없으면 예전처럼 비교표로 */}
 			{isNew && (topPick
 				? <a class="sticky-cta" href={buyHref(topPick, 'sticky')} rel="nofollow sponsored noopener" target="_blank"><span style="display:block;font-size:.85em;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{shortName(topPick.name)}</span>{stickyAction(topPick, hidePrice)}</a>
 				: <a class="sticky-cta" href="#compare-table">{products.length}종 비교표 보기</a>)}

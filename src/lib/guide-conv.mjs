@@ -31,3 +31,10 @@ export function stickyAction(p, hidePrice) {
 	const price = !hidePrice && p && typeof p.price === 'number' && p.price > 0 ? `${p.price.toLocaleString('ko-KR')}원 · ` : '';
 	return `${price}네이버 가격 보기`;
 }
+
+/** 사진 주소를 보이는 크기에 맞춘 네이버 축소본으로(QA 실측: 표 사진 12장 원본 7,522KB → f300_300 196KB).
+ *  shop-phinf 주소만 바꾸고(앞 물음표 뒤는 버림), 다른 주소는 그대로. 크기는 화면에서 이미 쓰는 300·640 만(f96_96 은 404). */
+export function sizedPhoto(u, w) {
+	if (typeof u !== 'string' || !/^https:\/\/shop-phinf\.pstatic\.net\//.test(u)) return u;
+	return `${u.replace(/\?.*$/, '')}?type=f${w}_${w}`;
+}

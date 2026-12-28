@@ -8,13 +8,13 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { transform } from '@astrojs/compiler';
 import { isLogoImage, isProductPhoto } from '../src/lib/snippet.ts';
-import { ratingLabel, trustLine, topProduct, shortName, stickyAction } from '../src/lib/guide-conv.mjs';
+import { ratingLabel, trustLine, topProduct, shortName, stickyAction, sizedPhoto } from '../src/lib/guide-conv.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const SRC = read('src/layouts/GuidePost.astro');
-const IMPORTS = "import { isLogoImage, isProductPhoto } from '../lib/snippet';\nimport { trustLine, topProduct, shortName, stickyAction } from '../lib/guide-conv.mjs';\n";
+const IMPORTS = "import { isLogoImage, isProductPhoto } from '../lib/snippet';\nimport { trustLine, topProduct, shortName, stickyAction, sizedPhoto } from '../lib/guide-conv.mjs';\n";
 const BLOCK = /\/\/ ── CONV-01 \(12\/28\)[\s\S]*?\/\/ ── CONV-01 끝\n/;
 // 고정값: CONV-01 직전 main(e7d028b1c)의 GuidePost.astro. head 를 일부러 바꾸는 PR 은 이 값을 같이 바꾼다.
 const BASE = {
@@ -31,7 +31,7 @@ test('head 0바이트: import 2줄과 CONV-01 블록을 빼면 파일 처음부�
 	assert.equal(sha(stripped.slice(0, stripped.indexOf('</head>') + 7)), BASE.headSrc);
 	// 블록에서 새로 만든 이름은 head 에서 쓰지 않는다
 	const head = SRC.slice(SRC.indexOf('<!doctype html>'), SRC.indexOf('</head>'));
-	for (const k of ['showPhoto', 'topPick', 'trustLine', 'shortName', 'stickyAction', 'isLogoImage', 'isProductPhoto']) assert.ok(!head.includes(k), k);
+	for (const k of ['showPhoto', 'topPick', 'trustLine', 'shortName', 'stickyAction', 'sizedPhoto', 'isLogoImage', 'isProductPhoto']) assert.ok(!head.includes(k), k);
 });
 
 test('컴파일: 오류 0, 컴파일된 head·스타일 범위·CSS 가 main 과 같다', async () => {
@@ -52,6 +52,14 @@ test('사진: 일반 가이드는 상품 사진 규칙이면서 로고·배너�
 		assert.match(t, /onerror="this\.style\.display='none'"/);
 	}
 	assert.match(tags.find((t) => t.includes('tbl-img')), /width="48" height="48"/);
+	// 사진 주소는 보이는 크기의 축소본(QA: 원본 12장 7,522KB → f300_300 196KB). 카드 640·표 300 — 화면에서 이미 쓰는 크기
+	assert.match(tags.find((t) => t.includes('pick-img')), /src=\{sizedPhoto\(p\.image, 640\)\}/);
+	assert.match(tags.find((t) => t.includes('tbl-img')), /src=\{sizedPhoto\(p\.image, 300\)\}/);
+	const ph = 'https://shop-phinf.pstatic.net/20251113_7/17630143647534sSe3_JPEG/315101016747641_698017434.jpg';
+	assert.equal(sizedPhoto(`${ph}?type=o1000`, 300), `${ph}?type=f300_300`);
+	assert.equal(sizedPhoto(ph, 640), `${ph}?type=f640_640`);
+	assert.equal(sizedPhoto('https://example.com/a_1.jpg', 300), 'https://example.com/a_1.jpg');
+	assert.equal(sizedPhoto(undefined, 300), undefined);
 	assert.ok(SRC.includes('{isTravel && <img src={p.image} alt={p.name} loading="lazy" class="pick-img" />}'));
 	assert.ok(SRC.includes('{isTravel && <img src={p.image} alt="" loading="lazy" width="56" height="44" class="tbl-img" />}'));
 	const show = (u) => isProductPhoto(u) && !isLogoImage(u);
@@ -100,6 +108,7 @@ test('평점: 소수점 없는 값·없는 값은 숨김, 리뷰 수는 평점�
 });
 
 test('하단 바: 판매 중 첫 추천 → 표의 첫 판매 중 상품 → 없으면 비교표로, 구매 링크는 pos=sticky', () => {
+	assert.ok(SRC.includes('\t\t\t</article>\n\t\t\t{isNew && (topPick'), '템플릿 주석 줄 없음(옛 형식 글 HTML 공백 그대로)');
 	const a = { productId: 'a', discontinued: true }; const b = { productId: 'b' }; const c = { productId: 'c' };
 	assert.equal(topProduct([{ p: a }, { p: b }], [a, c]), b);
 	assert.equal(topProduct([{ p: a }], [a, c]), c);
