@@ -33,8 +33,10 @@ export function stickyAction(p, hidePrice) {
 }
 
 /** 사진 주소를 보이는 크기에 맞춘 네이버 축소본으로(QA 실측: 표 사진 12장 원본 7,522KB → f300_300 196KB).
- *  shop-phinf 주소만 바꾸고(앞 물음표 뒤는 버림), 다른 주소는 그대로. 크기는 화면에서 이미 쓰는 300·640 만(f96_96 은 404). */
-export function sizedPhoto(u, w) {
+ *  shop-phinf 주소만 바꾸고(앞 물음표 뒤는 버림), 다른 주소는 그대로. 종류는 화면에서 이미 쓰는 것만:
+ *  카드 'w640' = 가로 640 비율 유지(본문 사진과 같음 — f640_640 은 가운데를 정사각으로 잘라 세로 사진 위아래가 잘림),
+ *  표 'f300_300' = 가운데 정사각(48×48 칸이 어차피 cover 로 자름). f96_96 은 404. */
+export function sizedPhoto(u, type) {
 	if (typeof u !== 'string' || !/^https:\/\/shop-phinf\.pstatic\.net\//.test(u)) return u;
-	return `${u.replace(/\?.*$/, '')}?type=f${w}_${w}`;
+	return `${u.replace(/\?.*$/, '')}?type=${type}`;
 }

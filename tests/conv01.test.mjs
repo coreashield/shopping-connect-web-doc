@@ -52,14 +52,14 @@ test('사진: 일반 가이드는 상품 사진 규칙이면서 로고·배너�
 		assert.match(t, /onerror="this\.style\.display='none'"/);
 	}
 	assert.match(tags.find((t) => t.includes('tbl-img')), /width="48" height="48"/);
-	// 사진 주소는 보이는 크기의 축소본(QA: 원본 12장 7,522KB → f300_300 196KB). 카드 640·표 300 — 화면에서 이미 쓰는 크기
-	assert.match(tags.find((t) => t.includes('pick-img')), /src=\{sizedPhoto\(p\.image, 640\)\}/);
-	assert.match(tags.find((t) => t.includes('tbl-img')), /src=\{sizedPhoto\(p\.image, 300\)\}/);
+	// 사진 주소는 보이는 크기의 축소본(QA: 원본 12장 7,522KB → f300_300 196KB). 카드 w640(비율 유지)·표 f300_300 — 화면에서 이미 쓰는 종류
+	assert.match(tags.find((t) => t.includes('pick-img')), /src=\{sizedPhoto\(p\.image, 'w640'\)\}/);
+	assert.match(tags.find((t) => t.includes('tbl-img')), /src=\{sizedPhoto\(p\.image, 'f300_300'\)\}/);
 	const ph = 'https://shop-phinf.pstatic.net/20251113_7/17630143647534sSe3_JPEG/315101016747641_698017434.jpg';
-	assert.equal(sizedPhoto(`${ph}?type=o1000`, 300), `${ph}?type=f300_300`);
-	assert.equal(sizedPhoto(ph, 640), `${ph}?type=f640_640`);
-	assert.equal(sizedPhoto('https://example.com/a_1.jpg', 300), 'https://example.com/a_1.jpg');
-	assert.equal(sizedPhoto(undefined, 300), undefined);
+	assert.equal(sizedPhoto(`${ph}?type=o1000`, 'f300_300'), `${ph}?type=f300_300`);
+	assert.equal(sizedPhoto(ph, 'w640'), `${ph}?type=w640`);
+	assert.equal(sizedPhoto('https://example.com/a_1.jpg', 'w640'), 'https://example.com/a_1.jpg');
+	assert.equal(sizedPhoto(undefined, 'w640'), undefined);
 	assert.ok(SRC.includes('{isTravel && <img src={p.image} alt={p.name} loading="lazy" class="pick-img" />}'));
 	assert.ok(SRC.includes('{isTravel && <img src={p.image} alt="" loading="lazy" width="56" height="44" class="tbl-img" />}'));
 	const show = (u) => isProductPhoto(u) && !isLogoImage(u);
