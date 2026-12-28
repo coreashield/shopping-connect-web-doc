@@ -77,7 +77,7 @@ test('④ @astrojs/compiler 변환 오류 0', async () => {
   }
 });
 
-test('TASK-046 isTravel: 기본값 false 면 기존 /guide/ 출력에 사진·코스·특징 없음, /travel/compare/ 만 켬', async () => {
+test('TASK-046 isTravel: 여행 사진 태그(56×44 등)·코스·특징은 /travel/compare/ 만 켬 — 일반 가이드 사진은 CONV-01 규칙(tests/conv01)', async () => {
   const s = read('src/layouts/GuidePost.astro');
   assert.match(s, /isTravel = false \} = Astro\.props;/);
   for (const k of ['pick-img', 'tbl-img']) assert.equal((s.match(new RegExp(`\\{isTravel && <img[^>]*class="${k}"`, 'g')) || []).length, 1, k);
