@@ -9,6 +9,7 @@ type Post = CollectionEntry<'blog'>;
 
 export interface CompareRow {
 	id: string;
+	pid?: string;         // 12/28 CONV-02 ④: 상품 번호 — 비교표가 DB 판매 종료(off_products.json) 행의 구매 버튼을 "판매 종료"로 바꿀 때만 쓴다
 	name: string;
 	store?: string;
 	price: number;
@@ -102,7 +103,7 @@ export function compareForPost(post: Post, posts: Post[]): Comparison | null {
 			.sort((a, b) => shared(b) - shared(a) || dist(a) - dist(b))
 			.slice(0, TABLE_ROWS - 1);
 		const toRow = (p: Post, current: boolean): CompareRow => ({
-			id: p.id, name: shortName(p), store: p.data.productStore, price: p.data.productPrice!,
+			id: p.id, pid: pidOf(p), name: shortName(p), store: p.data.productStore, price: p.data.productPrice!,
 			// 가격 확인일이 없으면 가격을 가져온 시점인 수정일·발행일 (요약 문장의 기준 연월과 같은 규칙)
 			rating: p.data.rating, checkedAt: p.data.priceCheckedAt ?? isoDay(p.data.updatedDate ?? p.data.pubDate), current,
 			buyHref: !current && p.data.affiliateUrl

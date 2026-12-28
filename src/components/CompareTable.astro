@@ -4,6 +4,9 @@
 //   나머지 글은 지금처럼 본문·구매 버튼 다음에 그린다. 위치만 다르고 내용은 같아야 하므로 BlogPost 에서 표를 떼어 컴포넌트로 뺐다.
 //   스타일은 BlogPost.astro 에 있던 .compare 규칙을 그대로 옮겼다(.sr-only 는 global.css).
 import type { Comparison } from '../lib/compare';
+import { OFF_PRODUCTS } from '../lib/off-products';
+import { isDbOff } from '../lib/off-rescue.mjs';
+// 12/28 CONV-02 ④: DB 판매 종료(off_products.json) 상품 행은 구매 버튼(/go/) 대신 "판매 종료" 글자. 행·상품명 링크(/blog/)·순서·위치는 그대로(INCA-01·REV-02 보호).
 
 interface Props {
 	comparison: Comparison;
@@ -32,7 +35,7 @@ const fmtWon = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 						<td class="num">{fmtWon(r.price)}</td>
 						<td class="num">{r.rating ? r.rating.toFixed(1) : '-'}</td>
 						<td class="num">{r.checkedAt ?? '-'}</td>
-						<td class="num">{r.buyHref ? <a class="alt-buy" href={posHref(r.buyHref, "table")} target="_blank" rel="nofollow sponsored noopener">가격 보기</a> : null}</td>
+						<td class="num">{r.buyHref ? (isDbOff(r.pid, OFF_PRODUCTS) ? <small style="color:rgb(var(--gray))">판매 종료</small> : <a class="alt-buy" href={posHref(r.buyHref, "table")} target="_blank" rel="nofollow sponsored noopener">가격 보기</a>) : null}</td>
 					</tr>
 				))}
 			</tbody>

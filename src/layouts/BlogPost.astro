@@ -20,6 +20,7 @@ import { type Facts, trustOf, riskOf, reasonsOf, verdictLine, splitWho } from '.
 import { contentModified } from '../lib/modified';
 import { promoGuideLink } from '../lib/guide-promo.mjs';
 import { rescueBodyHtml } from '../lib/sale-state.mjs';
+import { OFF_ALT_TITLE, STICKY_LABEL, stickyTrust } from '../lib/blog-conv.mjs';
 
 type Props = CollectionEntry<'blog'>['data'] & {
 	bodyImage?: string;   // 본문 첫 상품 사진(로고 제외) — 대표 이미지가 판매처 로고일 때 대신 쓴다
@@ -38,10 +39,11 @@ type Props = CollectionEntry<'blog'>['data'] & {
 	relatedCards?: { href: string; name: string; thumb?: string; score: number | null; price: number | null }[];
 	offRescue?: { href: string; label: string; notice: string | null } | null;   // 12/21 OPT-33: DB 판매 종료 글의 구매 버튼 대체(src/lib/off-rescue.mjs)
 	revived?: boolean;   // 12/21 OPT-34: 머리말은 판매 종료인데 DB 는 판매 중 → 화면만 판매 중으로(src/lib/sale-state.mjs)
+	offAlts?: { href: string; name: string; thumb?: string; score: number | null; price: number | null }[];   // 12/28 CONV-02: 판매 종료 글 첫 화면 대안 카드(relatedCards 중 판매 중 3개, src/lib/blog-conv.mjs)
 };
 
 const { title, description: rawDescription, summary, pubDate, updatedDate, heroImage: heroImageRaw, gallery = [], category, relatedPosts = [], hub = null, comparison = null, compareTop = false, faq = [], googleNoindex = false, noindex = false, ads = true, bodyImage,
-	canonicalPath, guideLink = null, facts = null, sections = [], relatedCards = [], offRescue = null, revived = false, affiliateUrl, productStore, rating, reviewCount, priceCheckedAt, contentRefreshedAt, saleStatus, productId, productName, productPrice, headings = [] } = Astro.props;
+	canonicalPath, guideLink = null, facts = null, sections = [], relatedCards = [], offAlts = [], offRescue = null, revived = false, affiliateUrl, productStore, rating, reviewCount, priceCheckedAt, contentRefreshedAt, saleStatus, productId, productName, productPrice, headings = [] } = Astro.props;
 // 12/12 REV-01: 수정일(검색엔진 메타·JSON-LD·화면 "수정")은 본문을 다시 쓴 날만 — 가격 확인일·평점만 바뀐 updatedDate 는 쓰지 않는다(src/lib/modified.ts).
 //   소개(about)처럼 상품 글이 아닌 페이지는 직접 적어 준 updatedDate 를 그대로 쓴다. 가격 기준일·요약 문단의 updatedDate 사용은 그대로.
 const modifiedDate = contentModified({ pubDate, contentRefreshedAt }) ?? ((productName || affiliateUrl) ? undefined : updatedDate);
@@ -136,6 +138,14 @@ const shownRating = rating && !Number.isInteger(rating) ? rating : null;
 const shownReviews = Number(facts?.reviews ?? reviewCount ?? 0) || 0;
 const priceDate = priceCheckedAt || (updatedDate ?? pubDate)?.toISOString?.().slice(0, 10);
 const priceDateLabel = priceDate ? `${Number(priceDate.slice(5, 7))}월 ${Number(priceDate.slice(8, 10))}일` : null;
+// 12/28 CONV-02(TASK-062 트랙 B, 규칙은 src/lib/blog-conv.mjs·시험은 tests/conv02.test.mjs). 링크 주소·pos 는 모두 그대로.
+//   ① 판매 종료 글(DB OFF·머리말 판매 종료)만 히어로 바로 아래 대안 카드: 옆 "다른 후기 제품 리뷰"에 이미 있는 글 중 판매 중 3개,
+//      모양은 옆 목록(r1-side-list·r1-oth)과 같다. 새 링크 없음, digital 은 [...slug].astro 가 비워 넘긴다(REV-02 보호).
+//   ② "사도 되는 이유" 버튼: 판매 중이면 첫 화면 구매 버튼과 같은 큰 버튼 + 바로 위 가격·할인율(첫 화면 가격 줄과 같은 모양). 판매 종료 대체는 예전 작은 버튼.
+//   ③ 모바일 고정 바: 판매 중이면 가격 옆 할인율, 아래 줄 = 평점(소수점만)·리뷰 수(있을 때)·가격 기준일(둘 다 없으면 예전 문장),
+//      버튼은 review 고정 바와 같은 짧은 문구. 판매 종료 대체는 예전 그대로.
+//   템플릿 안에 주석 줄을 두면 모든 글 HTML 에 공백이 늘어 설명은 여기 둔다.
+const stickyLine = stickyTrust({ rating: shownRating, reviews: shownReviews, dateLabel: productPrice ? priceDateLabel : null });
 // 같은 분류에서 가격이 아래쪽 절반일 때만 순위를 강조한다(위쪽이면 비교표에서만 보여준다)
 const cheapRank = comparison && comparison.rank <= Math.ceil(comparison.groupSize / 2) ? comparison : null;
 // 검색 스니펫: 설명 앞에 가격·기준일을 둔다(상품명 검색어에서 클릭 근거). 판매 종료 글은 그대로
@@ -468,12 +478,24 @@ const searchTitle = seoTitle({ title, productName });
 							<p class="r1-byline">글 · <a rel="author" href="/about/">{AUTHOR_DISPLAY_NAME}</a> · <FormattedDate date={pubDate} />{modifiedDate && <> · 수정 <FormattedDate date={modifiedDate} /></>} · <a href="/about/">작성 기준</a></p>
 						</div>
 					</section>
+					{offAlts.length > 0 && (
+						<section class="r1-kcard r1-side-list" aria-label={OFF_ALT_TITLE} style="margin-top:16px">
+							<h2>{OFF_ALT_TITLE}</h2>
+							{offAlts.map((c) => (
+								<a class="r1-oth" href={c.href} data-pos="off_alt_card">
+									{c.thumb ? <img src={sized(c.thumb, 300)} alt={c.name} width="44" height="44" loading="lazy" decoding="async" /> : <i></i>}
+									<span><b>{c.name}</b><small>{c.score ? `구매 점수 ${c.score}점` : ''}{c.score && c.price ? ' · ' : ''}{c.price ? fmtWon(c.price) : ''}</small></span>
+								</a>
+							))}
+						</section>
+					)}
 					{facts && (
 						<div class="r1-g2">
 							<section class="r1-kcard r1-tint-green">
 								<h2 class="r1-kh"><span class="r1-kh-ic r1-ic-green">✓</span>사도 되는 이유</h2>
 								<ul class="r1-dots">{reasons.map((x) => <li>{x}</li>)}</ul>
-								{affiliateUrl && !soldOut && <a class="r1-btn r1-btn-light r1-btn-sm" href={offRescue ? offRescue.href : posHref(buyHref, "reason")} target={offRescue ? undefined : "_blank"} rel={offRescue ? undefined : "nofollow sponsored noopener"} data-pos={offRescue ? "off_reason" : undefined}>{offRescue ? offRescue.label : buyLabel}</a>}
+								{affiliateUrl && !soldOut && !offRescue && productPrice ? <p class="r1-pd-price"><strong>{fmtWon(productPrice)}</strong>{facts?.orig && <s>{fmtWon(facts.orig)}</s>}{facts?.discount && <span class="r1-off">{facts.discount}% 할인</span>}{priceDateLabel && <small>{priceDateLabel} 기준</small>}</p> : null}
+								{affiliateUrl && !soldOut && <a class={offRescue ? "r1-btn r1-btn-light r1-btn-sm" : "r1-btn r1-btn-primary r1-btn-buy"} href={offRescue ? offRescue.href : posHref(buyHref, "reason")} target={offRescue ? undefined : "_blank"} rel={offRescue ? undefined : "nofollow sponsored noopener"} data-pos={offRescue ? "off_reason" : undefined}>{offRescue ? offRescue.label : buyLabel}</a>}
 							</section>
 							<section class="r1-kcard r1-tint-orange">
 								<h2 class="r1-kh"><span class="r1-kh-ic r1-ic-orange">!</span>구매 전 확인하세요</h2>
@@ -616,8 +638,10 @@ const searchTitle = seoTitle({ title, productName });
 			    12/12 REV-03: 예전에는 카드 버튼을 지나친 뒤에만 떠서, 버튼이 첫 화면 아래에 있는 글은 구매 버튼이 하나도 안 보였다 */}
 			{affiliateUrl && !soldOut && (
 				<div class="buy-sticky" id="buy-sticky">
-					<span class="buy-sticky-price">{productPrice ? fmtWon(productPrice) : (productName || title)}{priceDateLabel && productPrice && <small>{priceDateLabel} 기준 · 판매처 가격 우선</small>}</span>
-					<a href={offRescue ? offRescue.href : posHref(buyHref, "sticky")} target={offRescue ? undefined : "_blank"} rel={offRescue ? undefined : "nofollow sponsored noopener"} data-pos={offRescue ? "off_sticky" : undefined}>{offRescue ? '판매 종료 · 대안 보기' : buyLabel}</a>
+					{offRescue
+						? <span class="buy-sticky-price">{productPrice ? fmtWon(productPrice) : (productName || title)}{priceDateLabel && productPrice && <small>{priceDateLabel} 기준 · 판매처 가격 우선</small>}</span>
+						: <span class="buy-sticky-price">{productPrice ? fmtWon(productPrice) : (productName || title)}{productPrice && facts?.discount ? <b style="margin-left:.35em;font-size:.78em;color:#f8285a">{facts.discount}% 할인</b> : null}{stickyLine && <small style="overflow:hidden;text-overflow:ellipsis">{stickyLine}</small>}</span>}
+					<a href={offRescue ? offRescue.href : posHref(buyHref, "sticky")} target={offRescue ? undefined : "_blank"} rel={offRescue ? undefined : "nofollow sponsored noopener"} data-pos={offRescue ? "off_sticky" : undefined}>{offRescue ? '판매 종료 · 대안 보기' : STICKY_LABEL}</a>
 				</div>
 			)}
 		</main>
