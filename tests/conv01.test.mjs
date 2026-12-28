@@ -17,11 +17,12 @@ const SRC = read('src/layouts/GuidePost.astro');
 const IMPORTS = "import { isLogoImage, isProductPhoto } from '../lib/snippet';\nimport { trustLine, topProduct, shortName, stickyAction, sizedPhoto } from '../lib/guide-conv.mjs';\n";
 const BLOCK = /\/\/ ── CONV-01 \(12\/28\)[\s\S]*?\/\/ ── CONV-01 끝\n/;
 // 고정값: CONV-01 직전 main(e7d028b1c)의 GuidePost.astro. head 를 일부러 바꾸는 PR 은 이 값을 같이 바꾼다.
+//   12/28 CONV-06: <head> 안 <style> 의 .guide max-width 한 줄(모바일 폭) → headSrc·css 갱신. 그 한 줄만 다르다는 것은 tests/conv06.test.mjs 가 검사.
 const BASE = {
-	headSrc: '39e87921073305bdf324e3298d95c50c2107cbd8772579a1918dc500ed5597fa', // 파일 처음 ~ </head> (CRLF→LF)
+	headSrc: '4c5ea9e118415b5f40f334df9517705c18349515ea258147290d9e903a5cb91b', // 파일 처음 ~ </head> (CRLF→LF)
 	headCompiled: 'ba75e30c4653acb84563ef24c38bfa58975df4bb9b2c1989697b88dcb0a6e682', // 컴파일된 템플릿의 <head>…</head>
 	scope: 'cs26ekm4', // filename 'GuidePost.astro' 로 변환했을 때 스타일 범위
-	css: '6b515ef7d2bf45226dde38bd937376e9d24b5aa1f9efdbf89e6939ac04c43667',
+	css: 'f18c8300fe69ef93ca39939b89fbbb9cad643dbe1c50b7a39fe6e024b14a9c4a',
 };
 
 test('head 0바이트: import 2줄과 CONV-01 블록을 빼면 파일 처음부터 </head> 까지가 main 과 같다', () => {
