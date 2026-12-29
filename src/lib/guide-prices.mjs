@@ -86,3 +86,14 @@ export function entriesFromRows(rows, day) {
   }
   return out;
 }
+
+/**
+ * CON-23 (12/29): 이름과 상세가 서로 다른 상품(src/data/mixed_products.json)은 사진·구매 버튼이 다른 상품 것이라 BLOCKED 로 바꿔 표·카드·추천에서 뺀다.
+ * @param {Record<string, {status: string}>} prices entriesFromRows 결과(고치지 않는다)
+ * @param {string[]} ids 뒤섞인 상품 번호
+ */
+export function blockMixed(prices, ids) {
+  const out = { ...prices };
+  for (const id of ids || []) if (out[id]) out[id] = { ...out[id], status: 'BLOCKED' };
+  return out;
+}

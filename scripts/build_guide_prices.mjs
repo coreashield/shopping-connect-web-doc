@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
-import { applyGuidePrices, entriesFromRows, cheapestId } from '../src/lib/guide-prices.mjs';
+import { applyGuidePrices, blockMixed, entriesFromRows, cheapestId } from '../src/lib/guide-prices.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DIR = path.join(HERE, '..', 'src', 'content', 'guides');
@@ -47,7 +47,10 @@ async function readRows(ids) {
 const guides = readGuides();
 const ids = [...new Set(guides.flatMap((g) => g.products.map((p) => String(p.productId))))].filter((x) => /^\d+$/.test(x));
 const day = kstDay();
-const prices = entriesFromRows(await readRows(ids), day);
+// CON-23: 이름과 상세가 다른 상품은 BLOCKED. 목록을 못 읽어도 매일 갱신은 계속한다
+let mixedIds = [];
+try { mixedIds = Object.keys(JSON.parse(fs.readFileSync(path.join(HERE, '..', 'src', 'data', 'mixed_products.json'), 'utf8')).ids || {}); } catch (e) { console.error(`mixed_products.json 을 못 읽음 — 빼지 않고 계속: ${e.message}`); }
+const prices = blockMixed(entriesFromRows(await readRows(ids), day), mixedIds);
 const got = Object.keys(prices).length;
 
 let gChanged = 0; let gOff = 0; let gBlocked = 0; let cells = 0; let cOff = 0; let cBlocked = 0;

@@ -64,13 +64,13 @@ test('④ 다른 상품 이름으로 나갔던 글: 이름·번호·구매 주�
 
 test('⑤ 뒤섞인 상품 목록: 번호가 올바르고, 그 상품으로 쓴 기존 글은 모두 정리 목록에 있다', () => {
 	const ids = Object.keys(mixed.ids);
-	assert.equal(ids.length, 15);
+	assert.equal(ids.length, 17);
 	for (const id of ids) assert.match(id, /^\d{15}$/);
 	assert.equal(pruned.count, pruned.ids.length);
 	assert.equal(new Set(pruned.ids).size, pruned.ids.length);
 	const out = new Set(pruned.ids);
 	for (const slug of ['misc-808747610162802-20260712', 'misc-808747610162802-20260923', 'misc-808730266486354-20260710', 'misc-808730266486354-20260816',
-		'misc-808730266486354-20260915', 'misc-824592142415819-20261121', 'misc-805535600226658-20260718']) {
+		'misc-808730266486354-20260915', 'misc-824592142415819-20261121', 'misc-805535600226658-20260718', 'misc-849380208198464-20260712', 'misc-849380208198464-20260910']) {
 		assert.ok(out.has(slug), slug);
 		assert.ok(mixed.ids[slug.split('-')[1]], slug);
 	}
@@ -110,4 +110,19 @@ test('⑦ /travel/compare/ 는 여행 첫 화면으로 가고, 비교 글 주소
 		assert.ok(!lines.some((l) => l.includes('misc-3-')));
 		assert.deepEqual(run({ SITE_CATEGORY: '식품' }), [], '서브 사이트에는 규칙이 없다');
 	} finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('⑧ 비교 가이드: 뒤섞인 상품은 표·카드·추천에서 빠지고, 다른 상품과 원래 값은 그대로다', async () => {
+	const { applyGuidePrices, blockMixed } = await import('../src/lib/guide-prices.mjs');
+	const id = '849380208198464';
+	const prices = { [id]: { status: 'ON', checkedAt: '2026-12-29', price: 19900 }, 1: { status: 'ON', checkedAt: '2026-12-29', price: 100 }, 2: { status: 'OFF', checkedAt: '2026-12-29' } };
+	const b = blockMixed(prices, Object.keys(mixed.ids));
+	assert.equal(prices[id].status, 'ON', '받은 값은 고치지 않는다');
+	assert.deepEqual([b[id].status, b[1], b[2]], ['BLOCKED', prices[1], prices[2]]);
+	assert.equal(Object.keys(b).length, 3, '가이드에 없는 번호를 더하지 않는다');
+	assert.deepEqual(blockMixed(prices, []), prices);
+	const guide = { products: [{ productId: '1', price: 100 }, { productId: id, price: 20000 }], picks: [{ productId: id }, { productId: '1' }], priceCheckedAt: '2026-11-18' };
+	const r = applyGuidePrices(guide, b);
+	assert.deepEqual([r.products.map((p) => p.productId), r.picks.map((k) => k.productId), r.nBlocked], [['1'], ['1'], 1]);
+	assert.match(read('scripts/build_guide_prices.mjs'), /blockMixed\(entriesFromRows\(await readRows\(ids\), day\), mixedIds\)/);
 });
