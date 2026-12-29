@@ -1,4 +1,4 @@
-// CON-20 (2026-12-29) 비교 가이드 추천이 다른 상품에 연결된 81개 정정. 실행: node --test tests/con20.test.mjs — 빌드·네트워크 없음.
+// CON-20 (2026-12-29) 비교 가이드 추천이 다른 상품에 연결된 84개 정정. 실행: node --test tests/con20.test.mjs — 빌드·네트워크 없음.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -45,9 +45,9 @@ test('안전: 하나라도 어긋나면 받은 배열을 그대로 돌려준다'
 	assert.equal(CON20_ON, true);
 });
 
-test('목록: 81건·64편, 한 줄 1건, 같은 자리 두 번 없음, 번호는 숫자만', () => {
-	assert.equal(FIXES.length, 81);
-	assert.equal(new Set(FIXES.map((f) => f.slug)).size, 64);
+test('목록: 84건·67편, 한 줄 1건, 같은 자리 두 번 없음, 번호는 숫자만', () => {
+	assert.equal(FIXES.length, 84);
+	assert.equal(new Set(FIXES.map((f) => f.slug)).size, 67);
 	assert.equal(RAW.trim().split('\n').length, FIXES.length + 2);
 	assert.equal(new Set(FIXES.map((f) => `${f.slug}#${f.n}`)).size, FIXES.length);
 	for (const f of FIXES) {
@@ -56,7 +56,7 @@ test('목록: 81건·64편, 한 줄 1건, 같은 자리 두 번 없음, 번호�
 	}
 });
 
-test('실제 글: 81건 모두 지금 글에 맞물리고, 목록에 없는 글은 하나도 바뀌지 않는다', () => {
+test('실제 글: 84건 모두 지금 글에 맞물리고, 목록에 없는 글은 하나도 바뀌지 않는다', () => {
 	const seen = new Set(), stale = [];
 	let changed = 0;
 	for (const f of fs.readdirSync(path.join(ROOT, 'src/content/guides')).filter((x) => /\.mdx?$/.test(x))) {
@@ -73,7 +73,7 @@ test('실제 글: 81건 모두 지금 글에 맞물리고, 목록에 없는 글�
 	}
 	assert.deepEqual(stale, [], '글이 바뀌어 더 맞지 않는 줄 — 목록에서 지울 것');
 	assert.deepEqual(FIXES.map((x) => x.slug).filter((s) => !seen.has(s)), [], '글이 없는 줄 — 목록에서 지울 것');
-	assert.equal(changed, 81);
+	assert.equal(changed, 84);
 });
 
 test('가이드 페이지: 프론트매터를 펼친 뒤에 고친 추천을 넘기고, 컴파일 오류가 없다', async () => {
