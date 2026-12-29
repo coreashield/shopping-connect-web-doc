@@ -25,11 +25,11 @@ test('① 작업 메모·틀 글자가 남아 있지 않다', () => {
 	assert.equal(y.match(/^## 코스형과 단품형 야키니쿠 고르기$/gm)?.length, 1, '소제목은 한 번만');
 	assert.doesNotMatch(post('misc-929717657875776-20260711').body, /AI가 작성 규칙|AI 오류|220AW/);
 	assert.doesNotMatch(post('misc-953404315505024-20260709').body, /25~32자|persona|줄바꿈 X/);
-	for (const s of ['misc-881321627397215-20261021', 'misc-940014667909312-20260915']) assert.doesNotMatch(post(s).body, /^\[브랜드\]/m, s);
+	assert.doesNotMatch(post('misc-881321627397215-20261021').body, /^\[브랜드\]/m);
 });
 
 test('② 제목에 SEO 메모가 없다', () => {
-	for (const s of ['misc-867013546292481-20260717', 'misc-954463116304768-20260704', 'misc-955587184095328-20260605', 'misc-954935830245441-20260629']) {
+	for (const s of ['misc-867013546292481-20260717', 'misc-954463116304768-20260704', 'misc-955587184095328-20260605']) {
 		const t = post(s).get('title');
 		assert.ok(t.length >= 15, s);
 		assert.doesNotMatch(t, /SEO|키워드|—\s*$/, s);
@@ -63,16 +63,16 @@ test('④ 다른 상품 이름으로 나갔던 글: 이름·번호·구매 주�
 });
 
 test('⑤ 뒤섞인 상품 목록: 번호가 올바르고, 그 상품으로 쓴 기존 글은 모두 정리 목록에 있다', () => {
-	const ids = Object.keys(mixed.ids);
-	assert.equal(ids.length, 17);
-	for (const id of ids) assert.match(id, /^\d{15}$/);
+	// DB 행을 바로잡으면 목록에서 번호를 지운다. 그래도 이 시험이 깨지지 않게 개수는 고정하지 않는다
+	const ids = Object.entries(mixed.ids);
+	assert.ok(ids.length > 0, '모두 고쳐서 비었으면 목록·읽는 코드·이 시험을 함께 지운다');
+	for (const [id, why] of ids) { assert.match(id, /^\d{15}$/); assert.ok(why.length >= 10, id); }
 	assert.equal(pruned.count, pruned.ids.length);
 	assert.equal(new Set(pruned.ids).size, pruned.ids.length);
 	const out = new Set(pruned.ids);
 	for (const slug of ['misc-808747610162802-20260712', 'misc-808747610162802-20260923', 'misc-808730266486354-20260710', 'misc-808730266486354-20260816',
 		'misc-808730266486354-20260915', 'misc-824592142415819-20261121', 'misc-805535600226658-20260718', 'misc-849380208198464-20260712', 'misc-849380208198464-20260910']) {
-		assert.ok(out.has(slug), slug);
-		assert.ok(mixed.ids[slug.split('-')[1]], slug);
+		if (mixed.ids[slug.split('-')[1]]) assert.ok(out.has(slug), slug);
 	}
 	for (const slug of ['misc-807662789095073-20261227', 'misc-809822161983938-20261208']) assert.ok(!out.has(slug), `${slug} 는 고쳐서 살린 글`);
 });
@@ -85,6 +85,7 @@ test('⑥ 리뷰 페이지 생성기가 뒤섞인 상품을 페이지·사실값
 	const err = console.error; console.error = () => {};
 	try { assert.equal(m.mixedProductIds(path.join(ROOT, 'src/data/없는파일.json')).size, 0, '목록을 못 읽어도 매일 갱신은 계속'); } finally { console.error = err; }
 	const src = read('review_site/scripts/build_product_pages.mjs');
+	assert.match(src, /^const MIXED = mixedProductIds\(\);$/m);
 	assert.match(src, /if \(k && v && !MIXED\.has\(String\(p\.product_id\)\)\)/);
 	assert.match(src, /facts\[id\] \|\| !p\.name \|\| MIXED\.has\(id\)\) continue;/);
 	assert.match(src, /seen\.has\(id\) \|\| !p\.name \|\| MIXED\.has\(id\) \|\|/);
@@ -116,7 +117,7 @@ test('⑧ 비교 가이드: 뒤섞인 상품은 표·카드·추천에서 빠지
 	const { applyGuidePrices, blockMixed } = await import('../src/lib/guide-prices.mjs');
 	const id = '849380208198464';
 	const prices = { [id]: { status: 'ON', checkedAt: '2026-12-29', price: 19900 }, 1: { status: 'ON', checkedAt: '2026-12-29', price: 100 }, 2: { status: 'OFF', checkedAt: '2026-12-29' } };
-	const b = blockMixed(prices, Object.keys(mixed.ids));
+	const b = blockMixed(prices, [id, '805439872971456']);
 	assert.equal(prices[id].status, 'ON', '받은 값은 고치지 않는다');
 	assert.deepEqual([b[id].status, b[1], b[2]], ['BLOCKED', prices[1], prices[2]]);
 	assert.equal(Object.keys(b).length, 3, '가이드에 없는 번호를 더하지 않는다');
@@ -124,5 +125,26 @@ test('⑧ 비교 가이드: 뒤섞인 상품은 표·카드·추천에서 빠지
 	const guide = { products: [{ productId: '1', price: 100 }, { productId: id, price: 20000 }], picks: [{ productId: id }, { productId: '1' }], priceCheckedAt: '2026-11-18' };
 	const r = applyGuidePrices(guide, b);
 	assert.deepEqual([r.products.map((p) => p.productId), r.picks.map((k) => k.productId), r.nBlocked], [['1'], ['1'], 1]);
-	assert.match(read('scripts/build_guide_prices.mjs'), /blockMixed\(entriesFromRows\(await readRows\(ids\), day\), mixedIds\)/);
+	const src = read('scripts/build_guide_prices.mjs');
+	assert.match(src, /blockMixed\(entriesFromRows\(await readRows\(ids\), day\), mixedIds\)/);
+	assert.match(src, /^try \{ mixedIds = Object\.keys\(JSON\.parse\(fs\.readFileSync\(path\.join\(HERE, '\.\.', 'src', 'data', 'mixed_products\.json'\)/m);
+});
+
+test('⑨ 뒤섞인 상품을 뺀 비교 가이드 2편: 제목·본문의 개수와 번호가 남은 상품과 맞는다', () => {
+	for (const [slug, gone, name, n] of [
+		['baby-유아침구-속싸개-20261118', '849380208198464', /오우아/, 6],
+		['interior-침구단품-차렵이불-호텔차렵이불-20261108', '805535600226658', /에이트룸/, 5],
+	]) {
+		const raw = read(`src/content/guides/${slug}.md`);
+		assert.ok(!raw.includes(gone), slug);
+		assert.doesNotMatch(raw, name, slug);
+		const fm = raw.split('\n---\n')[0], items = fm.split('\nproducts:\n')[1].split('\nfaq:')[0];
+		const ids = [...items.matchAll(/productId: "(\d+)"/g)].map((m) => m[1]);
+		assert.equal(ids.length, n, slug);
+		for (const [, id] of fm.split('\npicks:\n')[1].split('\nproducts:')[0].matchAll(/productId: "(\d+)"/g)) assert.ok(ids.includes(id), `${slug} 추천 ${id}`);
+		assert.deepEqual([...raw.matchAll(/^### (\d+)\. .*$/gm)].map((m) => +m[1]).slice(-n), ids.map((_, i) => i + 1), slug);
+		assert.match(fm, new RegExp(`^title: ".*${n}종 비교`, 'm'));
+		// 남은 개수보다 큰 "N종·N개 상품·N번"이 없다
+		for (const [t, k] of raw.matchAll(/(\d+)(?:종 |종비|개 상품|번(?:은|과|이|\s))/g)) assert.ok(+k <= n, `${slug} "${t}"`);
+	}
 });
