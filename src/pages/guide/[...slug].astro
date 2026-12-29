@@ -3,6 +3,8 @@ import { render } from 'astro:content';
 import GuidePost from '../../layouts/GuidePost.astro';
 import { getGuides } from '../../lib/site';
 import { postsForGuide, relatedGuides } from '../../lib/guide-links';
+import { fixGuidePicks } from '../../lib/guide-picks.mjs';
+import picksFix from '../../data/guide_picks_fix.json';
 export async function getStaticPaths() {
 	const guides = await getGuides();
 	return guides.map((g) => ({ params: { slug: g.id }, props: g }));
@@ -13,4 +15,4 @@ const moreGuides = (await relatedGuides(guide)).map((g) => ({ href: `/guide/${g.
 const morePosts = (await postsForGuide(guide)).map((p) => ({ href: `/blog/${p.id}/`, title: p.data.title }));
 ---
 
-<GuidePost {...guide.data} slug={guide.id} moreGuides={moreGuides} morePosts={morePosts}><Content /></GuidePost>
+<GuidePost {...guide.data} picks={fixGuidePicks(guide.id, guide.data.picks, guide.data.products, picksFix)} slug={guide.id} moreGuides={moreGuides} morePosts={morePosts}><Content /></GuidePost>
