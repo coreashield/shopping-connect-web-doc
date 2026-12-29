@@ -13,6 +13,8 @@ export const uxDiet = (site, on = UX_DIET_ON) => on && !!site && UX_DIET_SITES.h
 
 const FAQ = '자주 묻는 질문';
 const key = (s) => String(s).replace(/[^\p{L}\p{N}]+/gu, '');
+// 사진 줄. 상품명에 [ ] 가 들면 plain() 이 못 지워 사진 주소가 카드에 글자로 나온다(세 사이트 348편)
+const IMAGE_LINE = /^[ \t]*!\[.*\]\([^)\s]*\)[ \t]*$/gm;
 
 /**
  * 소제목 미리보기. 원문 조각을 순서가 아니라 제목으로 찾는다.
@@ -31,6 +33,6 @@ export function sectionPreviews(body, h2s, plain) {
 		const i = parts.findIndex((p, n) => n >= from && p.key === key(h.text));
 		if (i >= 0) from = i + 1;
 		const text = i < 0 ? '' : h.text.trim() === FAQ ? parts[i].text.replace(/^\s*[QA]\d+[.)]\s*/gm, '') : parts[i].text;
-		return { slug: h.slug, title: h.text, preview: plain(text).slice(0, 140) };
+		return { slug: h.slug, title: h.text, preview: plain(text.replace(IMAGE_LINE, ' ')).slice(0, 140) };
 	}).filter((x) => x.title);
 }

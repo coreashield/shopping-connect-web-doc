@@ -47,12 +47,13 @@ test('짝이 없는 소제목은 남의 글 대신 빈칸, 질문 번호는 FAQ 
 	assert.equal(sectionPreviews('## 규격\n\nA4. 크기다', [{ text: '규격', slug: 'a' }], plain)[0].preview, 'A4. 크기다');
 	assert.deepEqual(sectionPreviews('## 색\n\n하나\n\n## 색\n\n둘', [{ text: '색', slug: 'a' }, { text: '색', slug: 'a-1' }], plain).map((x) => x.preview), ['하나', '둘']);
 	assert.deepEqual(sectionPreviews(undefined, [], plain), []);
+	for (const nl of ['\n', '\r\n']) assert.equal(sectionPreviews(['## 색', '', '![[3종 세트] 세럼 (본품+리필)](https://a.b/c_1.jpg)', '', '네 가지다'].join(nl), [{ text: '색', slug: 'a' }], plain)[0].preview, '네 가지다', '사진 주소가 글자로 보이지 않는다');
 	assert.equal(sectionPreviews(`## 긴 글\n\n${'가'.repeat(300)}`, [{ text: '긴 글', slug: 'a' }], plain)[0].preview.length, 140);
 });
 
 test('끈 사이트는 예전 미리보기 계산을 그대로 쓰고, #86 이 고치는 줄은 건드리지 않았다', () => {
 	assert.match(SLUG, /const sections = uxDiet\(CURRENT_SUB\?\.slug\) \? sectionPreviews\(post\.body, h2s, plain\) : h2s\.map\(/);
-	assert.equal(count(SLUG, 'facts={factsOf(pid)}'), 1);
+	assert.match(SLUG, /facts=\{(?:factsFor\()?factsOf\(pid\)/); // #86 은 이 줄을 factsFor(factsOf(pid), …) 로 감싼다
 });
 
 test('할인율이 0 이면 아무것도 찍지 않는다("21,900원0")', async () => {
@@ -93,4 +94,5 @@ test('모양 파일은 켠 글에서만 부르고, 모든 규칙이 .r1-diet 아
 	assert.ok(selectors.length > 30);
 	for (const s of selectors) assert.match(s, /^\.r1-diet /, s);
 	for (const s of ['#047a3e', '.r1-disc-line{font-size:14px', '#article .disclosure{display:none}', '#article p > strong{background:none}']) assert.ok(css.includes(s), s);
+	assert.equal(count(css, 'min-height:52px'), 2, '구매 버튼과 하단 바 높이');
 });
