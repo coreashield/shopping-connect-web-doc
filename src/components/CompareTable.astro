@@ -6,6 +6,9 @@
 //   12/25 OPS-32: 판매 종료 상품이 빠진 표에만 안내 한 줄(src/lib/compare-off-rule.mjs). 안 빠진 표의 HTML 이 전과 한 글자도 안 바뀌게 </p> 바로 뒤에 붙였다.
 import type { Comparison } from '../lib/compare';
 import { OFF_DROP_NOTE } from '../lib/compare-off-rule.mjs';
+import { OFF_PRODUCTS } from '../lib/off-products';
+import { isDbOff } from '../lib/off-rescue.mjs';
+// 12/28 CONV-02 ④: DB 판매 종료(off_products.json) 상품 행은 구매 버튼(/go/) 대신 "판매 종료" 글자. 행·상품명 링크(/blog/)·순서·위치는 그대로(INCA-01·REV-02 보호).
 
 interface Props {
 	comparison: Comparison;
@@ -34,7 +37,7 @@ const fmtWon = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 						<td class="num">{fmtWon(r.price)}</td>
 						<td class="num">{r.rating ? r.rating.toFixed(1) : '-'}</td>
 						<td class="num">{r.checkedAt ?? '-'}</td>
-						<td class="num">{r.buyHref ? <a class="alt-buy" href={posHref(r.buyHref, "table")} target="_blank" rel="nofollow sponsored noopener">가격 보기</a> : null}</td>
+						<td class="num">{r.buyHref ? (isDbOff(r.pid, OFF_PRODUCTS) ? <small style="color:rgb(var(--gray))">판매 종료</small> : <a class="alt-buy" href={posHref(r.buyHref, "table")} target="_blank" rel="nofollow sponsored noopener">가격 보기</a>) : null}</td>
 					</tr>
 				))}
 			</tbody>

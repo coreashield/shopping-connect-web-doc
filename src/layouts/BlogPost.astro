@@ -20,7 +20,8 @@ import { type Facts, trustOf, riskOf, reasonsOf, verdictLine, splitWho } from '.
 import { contentModified } from '../lib/modified';
 import { promoGuideLink } from '../lib/guide-promo.mjs';
 import { rescueBodyHtml } from '../lib/sale-state.mjs';
-import { CONV02_ON, conv02Arm, STICKY_LABEL, stickyTrust } from '../lib/conv02-split.mjs';
+import { conv02Shown, STICKY_LABEL, stickyTrust } from '../lib/conv02-split.mjs';
+import { OFF_ALT_TITLE } from '../lib/blog-conv.mjs';
 
 type Props = CollectionEntry<'blog'>['data'] & {
 	bodyImage?: string;   // 본문 첫 상품 사진(로고 제외) — 대표 이미지가 판매처 로고일 때 대신 쓴다
@@ -39,10 +40,11 @@ type Props = CollectionEntry<'blog'>['data'] & {
 	relatedCards?: { href: string; name: string; thumb?: string; score: number | null; price: number | null }[];
 	offRescue?: { href: string; label: string; notice: string | null } | null;   // 12/21 OPT-33: DB 판매 종료 글의 구매 버튼 대체(src/lib/off-rescue.mjs)
 	revived?: boolean;   // 12/21 OPT-34: 머리말은 판매 종료인데 DB 는 판매 중 → 화면만 판매 중으로(src/lib/sale-state.mjs)
+	offAlts?: { href: string; name: string; thumb?: string; score: number | null; price: number | null }[];   // 12/28 CONV-02 ①: 판매 종료 글 첫 화면 대안 카드(relatedCards 중 판매 중 3개, src/lib/blog-conv.mjs)
 };
 
 const { title, description: rawDescription, summary, pubDate, updatedDate, heroImage: heroImageRaw, gallery = [], category, relatedPosts = [], hub = null, comparison = null, compareTop = false, faq = [], googleNoindex = false, noindex = false, ads = true, bodyImage,
-	canonicalPath, guideLink = null, facts = null, sections = [], relatedCards = [], offRescue = null, revived = false, affiliateUrl, productStore, rating, reviewCount, priceCheckedAt, contentRefreshedAt, saleStatus, productId, productName, productPrice, headings = [] } = Astro.props;
+	canonicalPath, guideLink = null, facts = null, sections = [], relatedCards = [], offAlts = [], offRescue = null, revived = false, affiliateUrl, productStore, rating, reviewCount, priceCheckedAt, contentRefreshedAt, saleStatus, productId, productName, productPrice, headings = [] } = Astro.props;
 // 12/12 REV-01: 수정일(검색엔진 메타·JSON-LD·화면 "수정")은 본문을 다시 쓴 날만 — 가격 확인일·평점만 바뀐 updatedDate 는 쓰지 않는다(src/lib/modified.ts).
 //   소개(about)처럼 상품 글이 아닌 페이지는 직접 적어 준 updatedDate 를 그대로 쓴다. 가격 기준일·요약 문단의 updatedDate 사용은 그대로.
 const modifiedDate = contentModified({ pubDate, contentRefreshedAt }) ?? ((productName || affiliateUrl) ? undefined : updatedDate);
@@ -137,11 +139,15 @@ const shownRating = rating && !Number.isInteger(rating) ? rating : null;
 const shownReviews = Number(facts?.reviews ?? reviewCount ?? 0) || 0;
 const priceDate = priceCheckedAt || (updatedDate ?? pubDate)?.toISOString?.().slice(0, 10);
 const priceDateLabel = priceDate ? `${Number(priceDate.slice(5, 7))}월 ${Number(priceDate.slice(8, 10))}일` : null;
-// 12/29 CONV-02(고친 판): food 판매 중 상품 글의 절반만 — 나눔 규칙·끄는 법은 src/lib/conv02-split.mjs, 시험은 tests/conv02.test.mjs
+// 12/29 CONV-02: 판매 중 상품 글의 ②③ — 켜는 범위·끄는 법은 src/lib/conv02-split.mjs, 시험은 tests/conv02.test.mjs
+//   food 는 반반 시험(고친 판 #84, 판정 1/26)의 켠 쪽만, 본·digital·style·family·life 는 전부((가)안, 대표 승인 12/29 TASK-065).
 //   ② "사도 되는 이유" 버튼을 첫 화면 구매 버튼과 같은 큰 버튼으로, 바로 위에 첫 화면과 같은 가격 줄.
 //   ③ 모바일 하단 바에 할인율(사실값이 있을 때만)·평점·리뷰 수·기준일, 버튼은 짧은 문구. 구매 링크 주소·pos 는 그대로.
 //   템플릿에 주석이나 줄바꿈을 더하면 끈 글의 HTML 에도 공백이 늘어난다. 설명은 여기 두고 ② 의 두 식은 한 줄에 붙여 둔다.
-const conv02 = CONV02_ON && !!affiliateUrl && !soldOut && !offRescue && conv02Arm({ site: CURRENT_SUB?.slug, productId, pubDate }) === 'on';
+//   ① 판매 종료 글(DB OFF·머리말 판매 종료)만 히어로 바로 아래 대안 카드(offAlts): 옆 "다른 후기 제품 리뷰"에 이미 있는 글 중 판매 중 3개,
+//      모양은 옆 목록(r1-side-list·r1-oth)과 같다. 새 링크 없음, digital 은 [...slug].astro 가 비워 넘긴다(REV-02 보호).
+//      히어로 </section> 바로 뒤에 붙여, 대안이 없는 글의 HTML 은 한 글자도 안 바뀐다. 규칙은 src/lib/blog-conv.mjs
+const conv02 = !!affiliateUrl && !soldOut && !offRescue && conv02Shown({ site: CURRENT_SUB?.slug, productId, pubDate });
 const stickyLine = conv02 ? stickyTrust({ rating: shownRating, reviews: shownReviews, dateLabel: productPrice ? priceDateLabel : null }) : '';
 // 같은 분류에서 가격이 아래쪽 절반일 때만 순위를 강조한다(위쪽이면 비교표에서만 보여준다)
 const cheapRank = comparison && comparison.rank <= Math.ceil(comparison.groupSize / 2) ? comparison : null;
@@ -474,7 +480,17 @@ const searchTitle = seoTitle({ title, productName });
 							{promoGuide && <p class="r1-guide-promo"><a href={promoGuide.href} data-pos="guide_promo">{promoGuide.label} →</a></p>}
 							<p class="r1-byline">글 · <a rel="author" href="/about/">{AUTHOR_DISPLAY_NAME}</a> · <FormattedDate date={pubDate} />{modifiedDate && <> · 수정 <FormattedDate date={modifiedDate} /></>} · <a href="/about/">작성 기준</a></p>
 						</div>
-					</section>
+					</section>{offAlts.length > 0 && (
+						<section class="r1-kcard r1-side-list" aria-label={OFF_ALT_TITLE} style="margin-top:16px">
+							<h2>{OFF_ALT_TITLE}</h2>
+							{offAlts.map((c) => (
+								<a class="r1-oth" href={c.href} data-pos="off_alt_card">
+									{c.thumb ? <img src={sized(c.thumb, 300)} alt={c.name} width="44" height="44" loading="lazy" decoding="async" /> : <i></i>}
+									<span><b>{c.name}</b><small>{c.score ? `구매 점수 ${c.score}점` : ''}{c.score && c.price ? ' · ' : ''}{c.price ? fmtWon(c.price) : ''}</small></span>
+								</a>
+							))}
+						</section>
+					)}
 					{facts && (
 						<div class="r1-g2">
 							<section class="r1-kcard r1-tint-green">

@@ -1,9 +1,9 @@
 ---
 import { type CollectionEntry, render } from 'astro:content';
-import { getPosts } from '../../lib/site';
+import { getPosts, CURRENT_SUB } from '../../lib/site';
 import { guideForPost } from '../../lib/guide-links';
 import BlogPost from '../../layouts/BlogPost.astro';
-import { hubForPost } from '../../lib/categories';
+import { hubForPost, subPath } from '../../lib/categories';
 import { getPostIndex, newestRelated } from '../../lib/post-index';
 import { compareForPost } from '../../lib/compare';
 import { extractFaq } from '../../lib/faq';
@@ -11,7 +11,8 @@ import { isGoogleIndexable } from '../../lib/google-index';
 import { comparePrimary, pidOf } from '../../lib/canonical';
 import { firstBodyImage, postThumb } from '../../lib/snippet';
 import { factsOf } from '../../lib/facts';
-import { offRescue } from '../../lib/off-rescue.mjs';
+import { offRescue, isDbOff } from '../../lib/off-rescue.mjs';
+import { offAltCards } from '../../lib/blog-conv.mjs';
 import { OFF_PRODUCTS } from '../../lib/off-products';
 import { isRevived } from '../../lib/sale-state.mjs';
 import { isSoftDead } from '../../lib/soft-dead';
@@ -97,8 +98,17 @@ const rescue = offRescue({ productId: pid, saleStatus: (post.data as any).saleSt
 const revived = isRevived({ productId: pid, saleStatus: (post.data as any).saleStatus, hasFacts: !!factsOf(pid), off: OFF_PRODUCTS });
 // 판매 종료 + 노출 0 → noindex(소프트 404 후보, src/lib/soft-dead.ts)
 const softDead = isSoftDead(post.id, (post.data as any).saleStatus, post.data.category, siblings.length > 1);
+// 12/28 CONV-02 ①: 판매 종료 글(DB OFF 구제·머리말 판매 종료) 첫 화면 대안 카드 — 위 relatedCards 안에서만 고른다(새 링크 없음, relatedPosts·relatedCards 는 그대로).
+//   판매 중 = 사실값 있음·OFF 아님(OPT-33 과 같은 판정), 같은 2단계 분류, 리뷰 많은 순 3개. digital 은 끔(REV-02 보호). 규칙은 src/lib/blog-conv.mjs
+const mySub = subPath(post.data.category);
+const offAlts = offAltCards(relatedPosts.slice(0, 5).map((p, i) => ({
+	card: relatedCards[i],
+	on: !!factsOf(p.data.productId) && !isDbOff(p.data.productId, OFF_PRODUCTS),
+	same: !!mySub && subPath(p.data.category) === mySub,
+	reviews: factsOf(p.data.productId)?.reviews ?? 0,
+})), { off: !!rescue || ((post.data as any).saleStatus === 'discontinued' && !revived), sub: CURRENT_SUB?.slug ?? null });
 ---
 
-<BlogPost {...post.data} facts={factsOf(pid)} sections={sections} relatedCards={relatedCards} offRescue={rescue} revived={revived} bodyImage={firstBodyImage(post.body)} guideLink={guideLink} relatedPosts={relatedPosts} hub={hub} comparison={comparison} compareTop={isCompareTop(post.id)} faq={faq} googleNoindex={googleNoindex} noindex={softDead || isPruned(post.id)} ads={false} headings={headings} canonicalPath={canonicalPath}>
+<BlogPost {...post.data} facts={factsOf(pid)} sections={sections} relatedCards={relatedCards} offAlts={offAlts} offRescue={rescue} revived={revived} bodyImage={firstBodyImage(post.body)} guideLink={guideLink} relatedPosts={relatedPosts} hub={hub} comparison={comparison} compareTop={isCompareTop(post.id)} faq={faq} googleNoindex={googleNoindex} noindex={softDead || isPruned(post.id)} ads={false} headings={headings} canonicalPath={canonicalPath}>
 	<Content />
 </BlogPost>

@@ -29,8 +29,13 @@ async function astro(src, filename, imports) {
 	return `data:text/javascript,${encodeURIComponent(js)}`;
 }
 // BlogPost 에서 비교표를 그리는 두 줄만 떼어 실제 표 부품과 함께 그린다
-async function renderTable(comparison, compareTop = false) {
-	const table = await astro(read('src/components/CompareTable.astro'), 'CompareTable.astro', { '../lib/compare-off-rule.mjs': RULE });
+//   12/29 CONV-02 ④ 반영 뒤: 표 부품이 DB 판매 종료 목록(off-products)·판정(off-rescue)도 불러서, compareWith 와 같은 종료 목록을 넘긴다
+async function renderTable(comparison, compareTop = false, off = []) {
+	const table = await astro(read('src/components/CompareTable.astro'), 'CompareTable.astro', {
+		'../lib/compare-off-rule.mjs': RULE,
+		'../lib/off-products': `data:text/javascript,${encodeURIComponent(`export const OFF_PRODUCTS = new Set(${JSON.stringify(off)});`)}`,
+		'../lib/off-rescue.mjs': new URL('../src/lib/off-rescue.mjs', import.meta.url).href,
+	});
 	const lines = read('src/layouts/BlogPost.astro').split(/\r?\n/).filter((l) => l.includes('<CompareTable '));
 	assert.equal(lines.length, 2);
 	const page = await astro(`---\nimport CompareTable from './CompareTable.astro';\nconst { comparison, compareTop, posHref } = Astro.props;\n---\n${lines.join('\n')}`, 'Page.astro', { './CompareTable.astro': table });
@@ -78,15 +83,31 @@ test('OPS-32 화면: 안내 줄은 상품이 빠진 표에만 한 번, 이 글 �
 	const count = (h, s) => h.split(s).length - 1;
 	const full = await renderTable((await compareWith('life', []))(posts[0], posts));
 	assert.deepEqual([count(full, '<tr'), count(full, OFF_DROP_NOTE), count(full, 'id="compare-title"')], [6, 0, 1]);
-	const cut = await renderTable((await compareWith('life', ['110', '70']))(posts[0], posts));
+	const cut = await renderTable((await compareWith('life', ['110', '70']))(posts[0], posts), false, ['110', '70']);
 	assert.deepEqual([count(cut, '<tr'), count(cut, OFF_DROP_NOTE), count(cut, 'id="compare-title"')], [5, 1, 1]);
 	assert.ok(!cut.includes('/go/110?') && !cut.includes('/go/70?') && cut.includes('/go/200?'));
 	// 표 위치가 본문 위(food·INCA-01 시험군)든 아래든 같다
 	for (const top of [false, true]) {
-		const only = await renderTable((await compareWith('life', ['110', '90', '130', '70', '200']))(posts[0], posts), top);
+		const only = await renderTable((await compareWith('life', ['110', '90', '130', '70', '200']))(posts[0], posts), top, ['110', '90', '130', '70', '200']);
 		assert.match(only.replace(/<!DOCTYPE html>/i, '').trim(), /^<span id="compare-title"[^>]*><\/span>$/);
 	}
 	assert.equal((await transform(read('src/layouts/BlogPost.astro'), { filename: 'BlogPost.astro' })).diagnostics.filter((d) => d.severity === 1).length, 0);
+});
+
+// 12/29 TASK-065: CONV-02 ④(비교표 DB 판매 종료 행 "판매 종료" 글자)와 함께 — life 는 행을 빼고, 나머지는 행을 두고 버튼 자리만 바꾼다
+test('OPS-32 + CONV-02 ④ 공존: life 는 종료 상품을 빼고 안내 한 줄, 다른 다섯 사이트는 행 그대로·종료 행만 "판매 종료"', async () => {
+	const count = (h, s) => h.split(s).length - 1;
+	const off = ['110', '70'];
+	const life = await renderTable((await compareWith('life', off))(posts[0], posts), false, off);
+	assert.deepEqual([count(life, '<tr'), count(life, OFF_DROP_NOTE), count(life, '판매 종료')], [5, 1, 0]);
+	for (const site of [null, 'digital', 'food', 'style', 'family']) {
+		const h = await renderTable((await compareWith(site, off))(posts[0], posts), false, off);
+		assert.deepEqual([count(h, '<tr'), count(h, OFF_DROP_NOTE), count(h, '판매 종료')], [6, 0, 2], String(site));
+		assert.ok(!h.includes('/go/110?') && !h.includes('/go/70?') && h.includes('/go/90?') && h.includes('/go/130?'), String(site));
+		assert.ok(h.includes('/blog/sports-10000110-20261201/') && h.includes('/blog/sports-1000070-20261201/'), String(site)); // 상품명 링크는 그대로
+	}
+	// 종료 목록이 비면 다섯 사이트 표도 전과 같다(버튼 4개)
+	assert.equal(count(await renderTable((await compareWith(null, []))(posts[0], posts)), '가격 보기'), 4);
 });
 
 test('OPS-32 안내 줄 문구는 결재된 문장 그대로', () => {
