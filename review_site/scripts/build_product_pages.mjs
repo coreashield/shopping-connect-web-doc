@@ -233,7 +233,7 @@ function buildPage(p, ctx) {
   const catPath = cats.join('>');
   const price = num(p.price_numeric);
   const orig = num(p.original_price);
-  const discount = price && orig && orig > price && orig < price * 5 ? Math.round((1 - price / orig) * 100) : null;
+  const discount = price && orig && orig > price && orig < price * 5 ? Math.round((1 - price / orig) * 100) || null : null;   // 1% 미만은 0 이 아니라 없음(CONV-08: 화면에 "21,900원0")
   // 정수 평점(5·4)은 판매처 기본값 의심이 커서(10/3 실측 88%) 숨긴다 — shopping-log 카드와 같은 규칙
   const rating = p.rating && !Number.isInteger(Number(p.rating)) ? Number(p.rating) : null;
   const reviews = p.review_count ? Number(p.review_count) : 0;

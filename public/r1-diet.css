@@ -1,0 +1,39 @@
+/* CONV-08 상품 글 화면 다이어트 (2026-12-29 대표 승인). 켠 사이트의 상품 글만 이 파일을 부른다(BlogPost.astro · src/lib/ux-diet.mjs).
+   모든 규칙은 .r1-diet(body) 아래에만 쓴다 — 홈·가이드·끈 사이트에 번지지 않게. 고치면 BlogPost.astro 의 ?v= 숫자를 올린다. */
+
+/* 색은 초록 한 가지(흰 글자 대비 5.44). 할인율의 빨강과 별점만 남긴다 */
+.r1-diet .r1{--r1-primary:#047a3e;--r1-primary-ink:#035c2e;--r1-primary-soft:#e3f3e9}
+.r1-diet .r1-btn-buy,.r1-diet .buy-btn{display:flex;align-items:center;justify-content:center;height:auto;min-height:52px;padding:8px 16px;background:#047a3e;color:#fff;font-size:16px;font-weight:700;line-height:1.35;white-space:normal;text-align:center;border-radius:10px;box-shadow:none}
+.r1-diet .r1-btn-buy:hover,.r1-diet .buy-btn:hover{background:#035c2e;box-shadow:none;transform:none}
+.r1-diet #buy-sticky a{display:flex;align-items:center;min-height:52px;padding:0 18px;background:#047a3e;font-size:16px;font-weight:700;line-height:1.35;border-radius:10px;box-sizing:border-box}
+.r1-diet .r1-badge-primary,.r1-diet .r1-badge-violet,.r1-diet .r1-badge-green{background:var(--r1-soft);color:var(--r1-sub) !important}
+.r1-diet .r1-conf{background:#f6f8f6;border-color:var(--r1-line)}
+.r1-diet .r1-tint-orange,.r1-diet .r1-tint-blue,.r1-diet .r1-tint-red,.r1-diet .r1-tint-violet{background:#fff}
+.r1-diet .r1-kh-ic{background:var(--r1-soft);color:var(--r1-sub)}
+.r1-diet .r1-ic-green{background:#e3f3e9;color:#047a3e}
+.r1-diet .r1-mini span,.r1-diet .r1-kw.pos span,.r1-diet .r1-kw.neg span{background:var(--r1-soft);color:var(--r1-sub)}
+.r1-diet .r1-kw-label{padding-left:0;background:none;color:var(--r1-sub)}
+
+/* 제휴 고지는 페이지 맨 위 하나만, 또렷하게. 본문의 노란 형광펜은 빼고 굵은 글씨만 */
+.r1-diet .r1-disc-line{font-size:14px;color:rgb(34,43,52)}
+.r1-diet #article .disclosure{display:none}
+.r1-diet #article p > strong{background:none}
+
+/* 소제목 미리보기 접기 */
+.r1-diet .r1-more{margin:0 0 16px;padding:0 14px;border:1px solid var(--r1-line);border-radius:10px}
+.r1-diet .r1-more > summary{padding:13px 0;font-size:14px;font-weight:600;color:var(--r1-sub);cursor:pointer}
+.r1-diet .r1-more .r1-jgrid{margin-bottom:14px}
+
+/* 카드를 옮긴 뒤 비는 간격 채우기(사실값이 없는 글·판매 종료 글은 카드끼리 붙는다) */
+.r1-diet .r1-detail-cols{margin-top:16px}
+.r1-diet #article{padding-top:16px}
+.r1-diet .r1 .r1-pd-info > .r1-guide-promo{margin-top:8px}
+
+/* 본문 아래로 옮긴 카드. 본문(.prose) 의 소제목 선과 문단 여백이 카드 안으로 번지지 않게 되돌린다 */
+.r1-diet .r1-g2 > .r1-kcard:only-child{grid-column:1/-1}
+.r1-diet .r1-below{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:24px 0}
+.r1-diet .r1-below > .r1-g2,.r1-diet .r1-below > .r1-g3,.r1-diet .r1-below > .pp{margin:0}
+.r1-diet .r1-below > .r1-g2,.r1-diet .r1-below > .r1-g3{gap:12px}
+.r1-diet .r1-below .r1-kcard{padding:16px;box-shadow:none}
+.r1-diet .r1-below .r1-kh{margin-top:0;padding-top:0;border-top:0}
+.r1-diet .r1-below .r1-kcard p{margin-bottom:0}
