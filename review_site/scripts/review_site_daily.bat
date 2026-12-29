@@ -7,6 +7,8 @@ set ENVFILE=D:\shopping_connect\packages\.env
 set LOG=D:\shopping_connect\web_doc\review_site\daily.log
 cd /d D:\shopping_connect\web_doc
 echo ==== %DATE% %TIME% >> "%LOG%"
+rem CONV-07 (2026-12-29): pull first, so last night's posts get product_facts today. Keep the pull below.
+git pull --ff-only -q >> "%LOG%" 2>&1
 node --env-file=%ENVFILE% review_site\scripts\build_product_pages.mjs --publish-wave %PUBLISH_WAVE% >> "%LOG%" 2>&1 || goto :eof
 rem main site product cards read src/data/product_facts.json - push it ([skip ci]: next publish build picks it up)
 git pull --ff-only -q >> "%LOG%" 2>&1
