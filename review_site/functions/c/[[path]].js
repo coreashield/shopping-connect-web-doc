@@ -1,8 +1,8 @@
 // 분류 페이지 /c/{대}/{중}/.../?page=N — 점수 순 목록 30개씩
 // 11/8: 1쪽 맨 위 TOP 5 한눈에 비교표(pos=cat_table, 상품명 칸 고정) + ItemList 스키마
 //       세그먼트 /c/{…세부}/{under-100k|100k-300k|reviews-1k|on-sale}/ — lib/segments.js PILOT 분류만
-//   12/30 REV-15a: 카드 30개에 구매 버튼(pos=cat_card)과 가격 확인 문구. 클릭이 전부 TOP 5 표(cat_table)에서만 나오고 있었다.
 //   12/12 OPT-13: 세부 분류(하위 분류 없음) 1쪽에만 "이 분류 비교" 링크 1개 — 비교 페이지가 있는 300개 분류만(_data/vs.json, DB 조회 없음)
+//   12/30 REV-15a: 카드 30개에 구매 버튼(pos=cat_card)과 가격 확인 문구. 클릭이 전부 TOP 5 표(cat_table)에서만 나오고 있었다.
 import { sb, getCats, getVs, getPriceCheck, cached, CARD_COLS } from '../../lib/db.js';
 import { layout, img, card, catHref, breadcrumb, breadcrumbLd, esc, fmtN, won, wonShort, cntShort, html, notFound, SITE } from '../../lib/render.js';
 import { SEGMENTS, pilotTabs, REDUNDANT_SHARE } from '../../lib/segments.js';
