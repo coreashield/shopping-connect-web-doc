@@ -1,6 +1,7 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
+import { hotelLoader } from './lib/travel-hotel-files.mjs';
 
 const blog = defineCollection({
 	// Load Markdown and MDX files in the `src/content/blog/` directory.
@@ -126,26 +127,8 @@ const travelGuides = defineCollection({
 	}),
 });
 
-// HTL-02 (2026-12-30, TASK-080): 호텔 비교 글 — /travel/hotel/<주소>/. 본체 사이트에만 생긴다.
-//   값이 틀리면 여기서 멈추지 않고 비워 둔다(한 편 때문에 모든 사이트 빌드가 멈추지 않게). 빈 값·모르는 칸은 src/lib/travel-hotel-post.mjs 의
-//   검사가 잡아 그 글만 뺀다. 요금·평점·리뷰 수 칸은 두지 않는다.
-const text = z.string().optional().catch(undefined);
-const date = z.coerce.date().optional().catch(undefined);
-const travelHotels = defineCollection({
-	loader: glob({ base: './src/content/travel-hotels', pattern: '**/*.md' }),
-	schema: z.looseObject({
-		title: text, description: text, pubDate: date, updatedDate: date, checkedAt: date,   // checkedAt: 숙소 정보를 확인한 날
-		city: text, query: text, verdict: text,
-		hotels: z.array(z.looseObject({
-			id: text, name: text, address: text, desc: text, note: text,                     // id: 여행 커넥트 숙소 번호(1_11576700 꼴)
-			location: text, checkin: text, checkout: text, spa: text, parking: text, breakfast: text, accessibility: text,   // 비교표 칸. 없으면 "숙소에 확인"
-			link: text, status: text,                                                       // 발급받은 naver.me 주소 그대로 · ON/OFF
-			photo: z.looseObject({ url: text, alt: text, source: text, license: text }).optional().catch(undefined),
-		})).catch([]),
-		faq: z.array(z.looseObject({ q: text, a: text })).catch([]),
-		sources: z.array(z.looseObject({ name: text, url: text })).catch([]),
-		tourSlugs: z.array(z.string()).catch([]),                                           // 같은 도시 투어 비교 글(/travel/compare/) 주소
-	}),
-});
+// HTL-02 (2026-12-30, TASK-080): 호텔 비교 글 — /travel/hotel/<주소>/. 본체 사이트에만 생긴다. 틀린 글은 그 글만 빠지게 따로 읽는다.
+//   칸 목록과 검사는 src/lib/travel-hotel-post.mjs. 요금·평점·리뷰 수 칸은 없다.
+const travelHotels = defineCollection({ loader: hotelLoader });
 
 export const collections = { blog, guides, travel, 'travel-guides': travelGuides, 'travel-hotels': travelHotels };

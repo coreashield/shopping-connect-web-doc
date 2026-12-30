@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import { defineConfig, fontProviders } from 'astro/config';
-import { hotelNoindexPaths } from './src/lib/travel-hotel-noindex.mjs';
+import { hotelNoindexPaths } from './src/lib/travel-hotel-files.mjs';
 import remarkDiscontinued from './src/lib/remark-discontinued.mjs';
 import remarkFaq from './src/lib/remark-faq.mjs';
 import remarkBuyLinkRel from './src/lib/remark-buy-link-rel.mjs';

@@ -8,11 +8,12 @@ import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 import { SITE_URL } from '../lib/site';
 import { AUTHOR_NODE, ORGANIZATION } from '../consts';
-import { ASK, HOTEL_BASE, HOTEL_BUTTON, HOTEL_COLS, HOTEL_NOTICE, HOTEL_OFF, HOTEL_PRICE_NOTE, HOTEL_REL, hotelNoindex } from '../lib/travel-hotel-post.mjs';
+import { ASK, HOTEL_BASE, HOTEL_BUTTON, HOTEL_COLS, HOTEL_NOTICE, HOTEL_OFF, HOTEL_PRICE_NOTE, HOTEL_REL, hotelLines, hotelNoindex } from '../lib/travel-hotel-post.mjs';
 
 const { title, description, pubDate, updatedDate, city, query, verdict, hotels, faq, sources, checkedAt, slug, tours = [] } = Astro.props as any;
 const url = `${SITE_URL}${HOTEL_BASE}${slug}/`;
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
+const line = hotelLines({ query, city, hotels });
 const crumbs = [['홈', '/'], ['여행', '/travel/'], [title, `${HOTEL_BASE}${slug}/`]];
 const ld = [
 	{ '@context': 'https://schema.org', '@type': 'BlogPosting', headline: title, description, datePublished: pubDate.toISOString(), dateModified: (updatedDate ?? pubDate).toISOString(), mainEntityOfPage: url, author: AUTHOR_NODE, publisher: ORGANIZATION },
@@ -59,9 +60,9 @@ const ld = [
 			<article>
 				<p class="disclosure">{HOTEL_NOTICE}</p>
 				<h1>{title}</h1>
-				<p class="meta">{query} 비교 · {ymd(pubDate)} 발행 · 숙소 {hotels.length}곳</p>
+				<p class="meta">{line.meta}<time datetime={ymd(pubDate)}>{ymd(pubDate)}</time> 발행</p>
 				<p class="verdict">{verdict}</p>
-				<h2 id="compare-table">{query} {hotels.length}곳 한눈 비교표</h2>
+				<h2 id="compare-table">{line.table}</h2>
 				<div class="wrap">
 					<table>
 						<thead><tr><th scope="col">숙소</th>{HOTEL_COLS.map(([head]: any) => <th scope="col">{head}</th>)}</tr></thead>
@@ -87,7 +88,7 @@ const ld = [
 						{h.status === 'OFF' ? <p class="small">{HOTEL_OFF}</p> : <Fragment><a class="buy" href={h.link} rel={HOTEL_REL} target="_blank">{HOTEL_BUTTON}</a><p class="small">{HOTEL_PRICE_NOTE}</p></Fragment>}
 					</section>
 				))}
-				<h2>{city} 숙소 고르는 기준</h2>
+				<h2>{line.pick}</h2>
 				<slot />
 				<section class="faq">
 					<h2>자주 묻는 질문</h2>
@@ -96,7 +97,7 @@ const ld = [
 				<h2>출처</h2>
 				<p>숙소 정보는 {ymd(checkedAt)}에 아래 자료에서 확인한 값이며 바뀔 수 있습니다. 요금은 날짜와 객실에 따라 달라 적지 않았습니다. 이 사이트는 숙소를 직접 이용해 평가하지 않습니다.</p>
 				<ul>{sources.map((s: any) => <li><a href={s.url} rel="noopener" target="_blank">{s.name}</a></li>)}</ul>
-				{tours.length > 0 && <nav aria-label="투어 비교"><h2>{city} 투어 비교</h2><ul>{tours.map((t: any) => <li><a href={t.href}>{t.title}</a></li>)}</ul></nav>}
+				{tours.length > 0 && <nav aria-label="투어 비교"><h2>{line.tours}</h2><ul>{tours.map((t: any) => <li><a href={t.href}>{t.title}</a></li>)}</ul></nav>}
 			</article>
 		</main>
 		<Footer />

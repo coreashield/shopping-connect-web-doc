@@ -5,12 +5,13 @@ import HotelPost from '../../../layouts/HotelPost.astro';
 import { getTravelGuides, getTravelHotels } from '../../../lib/site';
 import { travelCompareNoindex, TRAVEL_COMPARE_BASE } from '../../../lib/travel-compare.mjs';
 import { TRAVEL_PRICE_ON, scrubPriceText } from '../../../lib/travel-price.mjs';
+import { textProblems } from '../../../lib/travel-hotel-post.mjs';
 
 export async function getStaticPaths() {
-	// 글에 적힌 투어 글 가운데 지금 공개·색인 중인 것만 잇는다
+	// 글에 적힌 투어 글 가운데 지금 공개·색인 중이고 제목에 금지 문구가 없는 것만 잇는다
 	const tours = (await getTravelGuides()).filter((g) => !travelCompareNoindex(g.data.products))
-		.map((g) => ({ id: g.id, href: `${TRAVEL_COMPARE_BASE}${g.id}/`, title: TRAVEL_PRICE_ON ? g.data.title : scrubPriceText(g.data.title) || g.data.title }));
-	return (await getTravelHotels()).map((post) => ({ params: { slug: post.id }, props: { post, tours: tours.filter((t) => post.data.tourSlugs.includes(t.id)) } }));
+		.map((g) => ({ id: g.id, href: `${TRAVEL_COMPARE_BASE}${g.id}/`, title: TRAVEL_PRICE_ON ? g.data.title : scrubPriceText(g.data.title) || g.data.title })).filter((t) => !textProblems(t.title).length);
+	return (await getTravelHotels()).map((post) => ({ params: { slug: post.id }, props: { post, tours: tours.filter((t) => post.data.tourSlugs?.includes(t.id)) } }));
 }
 const { post, tours } = Astro.props;
 const { Content } = await render(post);

@@ -2,8 +2,6 @@
 //   본체: env 없음 → SUB_SITES 카테고리를 제외한 전체. 서브: SITE_CATEGORY=<대분류> → 그 카테고리만.
 //   빌드 env: SITE_CATEGORY, SITE_URL, SITE_TITLE, SITE_DESCRIPTION, NAVER_SITE_VERIFICATION
 import { getCollection, type CollectionEntry } from 'astro:content';
-import { hotelPostProblems, withHotelStatus } from './travel-hotel-post.mjs';
-import hotelStatus from '../data/travel_hotel_status.json';
 import { topCategory } from './categories';
 import { cleanGuideData, guideCleanOn } from './guide-clean.mjs';
 
@@ -94,15 +92,8 @@ export async function getTravel(): Promise<CollectionEntry<'travel'>[]> {
 	return all.sort((a, b) => a.data.departureDate.localeCompare(b.data.departureDate));
 }
 
-/** HTL-02: 호텔 비교 글(/travel/hotel/) — 여행 섹션과 같이 본체 사이트에만. 최신순. 검사에 걸린 글은 여기서 빠져 페이지·목록·사이트맵 어디에도 나가지 않는다 */
+/** HTL-02: 호텔 비교 글(/travel/hotel/) — 여행 섹션과 같이 본체 사이트에만. 최신순. 검사에 걸린 글은 읽을 때(src/lib/travel-hotel-files.mjs) 빠져 페이지·목록·사이트맵 어디에도 나가지 않는다 */
 export async function getTravelHotels(): Promise<CollectionEntry<'travel-hotels'>[]> {
 	if (SITE_CATEGORY) return [];
-	return (await getCollection('travel-hotels'))
-		.filter((h) => {
-			const bad = hotelPostProblems(h.data, h.body);
-			if (bad.length) console.error(`❌ [travel/hotel] ${h.id} 글을 뺐다: ${bad.join(' / ')}`);
-			return !bad.length;
-		})
-		.map((h) => ({ ...h, data: { ...h.data, hotels: withHotelStatus(h.data.hotels, hotelStatus) } }))
-		.sort((a, b) => b.data.pubDate!.valueOf() - a.data.pubDate!.valueOf());
+	return (await getCollection('travel-hotels')).sort((a, b) => b.data.pubDate - a.data.pubDate);
 }
