@@ -52,7 +52,7 @@ export const GET: APIRoute = async () => {
 		add('/travel/');
 		for (const t of trips) if (!ENDED_TRIPS.has(t.id)) add(`/travel/${t.id}/`);
 	}
-	// TASK-047: 여행 비교 가이드(/travel/compare/, OPT-29) — 판매 중 3개 미만(noindex) 글은 넣지 않는다
+	// TASK-047: 여행 비교 가이드(/travel/compare/, OPT-29) — 살 수 있는 상품이 없는(noindex) 글은 넣지 않는다
 	for (const g of await getTravelGuides()) if (!travelCompareNoindex(g.data.products)) add(`${TRAVEL_COMPARE_BASE}${g.id}/`, day(g.data.updatedDate ?? g.data.pubDate));
 	for (const p of primary.values()) {
 		const url = new URL(`/blog/${p.id}/`, SITE_URL).href;

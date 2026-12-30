@@ -49,7 +49,10 @@ test('모든 글 × 상품 하나씩 끄기: 결론·추천은 살 수 있는 �
 				const where = `${g.slug} ${i + 1}번 ${status}`;
 				const r = view(g, { [dead.productId]: { status, checkedAt: '2026-12-31' } });
 				const max = Math.max(...r.live.map((p) => p.reviewCount ?? 0));
-				const top = sentence(r.verdict, '리뷰가 가장 많은 상품은 ');
+				// 끝난 상품의 리뷰 수도 화면에 남는다 → 범위 없이 "가장 많은"이라고 적으려면 화면에 나온 모든 상품 가운데 가장 많아야 한다
+				const plain = sentence(r.verdict, '리뷰가 가장 많은 상품은 ');
+				const top = plain ?? sentence(r.verdict, '지금 판매 중인 상품 가운데 리뷰가 가장 많은 것은 ');
+				if (plain) assert.equal(max, Math.max(...r.products.map((p) => p.reviewCount ?? 0)), `${where}: ${plain}`);
 				assert.ok(r.live.some((p) => p.reviewCount === max && top.includes(p.store) && top.includes(`리뷰 ${max.toLocaleString('ko-KR')}개`)), `${where}: ${top}`);
 				const alt = sentence(r.verdict, '다른 선택지로는 ');
 				if (alt) assert.ok(r.live.some((p) => p.reviewCount !== max && alt.includes(p.store) && alt.includes(`리뷰 ${p.reviewCount.toLocaleString('ko-KR')}개`)), `${where}: ${alt}`);
@@ -57,8 +60,8 @@ test('모든 글 × 상품 하나씩 끄기: 결론·추천은 살 수 있는 �
 				assert.ok(ids.every((id) => r.live.some((p) => p.productId === id)), where);
 				assert.equal(new Set(ids).size, ids.length, where);
 				assert.equal(r.live.find((p) => p.productId === ids[0]).reviewCount, max, `${where}: 첫 추천이 리뷰 최다`);
-				assert.equal(r.picks[0].label, '리뷰가 가장 많은 상품', where);
-				assert.ok(r.picks.slice(1).every((k) => k.label !== '리뷰가 가장 많은 상품'), where);
+				assert.equal(r.picks[0].label, plain ? '리뷰가 가장 많은 상품' : '판매 중인 상품 중 리뷰 최다', where);
+				assert.ok(r.picks.slice(1).every((k) => !/리뷰가 가장 많은|리뷰 최다/.test(k.label)), where);
 				// '다른 판매처'라고 적힌 카드와 '다른 선택지' 문장은 정말 다른 판매처여야 한다(다른 판매처 상품이 남아 있을 때)
 				const first = r.live.find((p) => p.productId === ids[0]).store;
 				for (const k of r.picks) if (k.label === '다른 판매처의 선택지') assert.notEqual(r.live.find((p) => p.productId === k.productId).store, first, `${where}: ${k.label}`);
@@ -66,6 +69,18 @@ test('모든 글 × 상품 하나씩 끄기: 결론·추천은 살 수 있는 �
 				if (alt && swapped && r.live.some((p) => p.store !== first)) assert.ok(!alt.includes(`${first}의 `), `${where}: ${alt}`);
 			}
 		}
+	}
+});
+
+test('하나만 남으면 "가장 많은" 대신 살 수 있는 상품이 하나라고 적는다', () => {
+	for (const g of POSTS) for (const [i, keep] of g.products.entries()) {
+		const r = view(g, off(...g.products.filter((p) => p !== keep).map((p) => p.productId)));
+		assert.deepEqual([r.live.length, r.picks.length, r.picks[0].productId], [1, 1, keep.productId], `${g.slug} ${i + 1}번`);
+		const most = keep.reviewCount === Math.max(...g.products.map((p) => p.reviewCount));
+		assert.equal(r.picks[0].label, most ? '리뷰가 가장 많은 상품' : '지금 살 수 있는 상품', g.slug);
+		const text = `${keep.store}의 상품(리뷰 ${keep.reviewCount.toLocaleString('ko-KR')}개, ${keep.rating != null ? `평점 ${keep.rating}` : '평점 미표시'})`;
+		assert.ok(r.verdict.startsWith(most ? '리뷰가 가장 많은 상품은 ' : `지금 살 수 있는 상품은 ${text} 하나다.`), `${g.slug}: ${r.verdict}`);
+		assert.ok(!/다른 선택지|가운데/.test(r.verdict), g.slug);
 	}
 });
 

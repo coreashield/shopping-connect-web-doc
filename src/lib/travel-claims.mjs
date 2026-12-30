@@ -4,6 +4,7 @@
 //   무엇: 화면에 나가는 products 값과 어긋나는 추천 이름표·결론 문장만 참인 문구로 바꾼다. 맞는 글은 글자 그대로.
 //       구매 링크·가격·상품 순서·추천 대상은 바꾸지 않는다. GuidePost 에서 isTravel 일 때만 부른다(/guide/ 영향 0).
 //   TRV-03 (12/30): 판매 종료된 상품을 '리뷰가 가장 많은 상품'·'다른 선택지'로 앞세우지 않는다. 다시 켜지면 원래 문장으로 돌아온다.
+//       끝난 상품의 리뷰 수도 화면에 남으므로, 첫 상품이 바뀌면 "지금 판매 중인 상품 가운데"라고 범위를 밝히고 하나만 남으면 비교하는 말을 쓰지 않는다.
 //   되돌리기: revert PR
 
 const TOP_RATING = /평점[이은]?\s?(가장|제일)\s?높|최고\s?평점/;
@@ -67,13 +68,14 @@ export function fixTravelClaims({ products = [], picks = [], verdict }) {
 	const topGone = sentences.some((s) => TOP_REVIEW.test(s) && !topOk(s));
 	if (topGone) {
 		// 첫 카드가 바뀌면 남은 카드의 '다른 판매처'도 새 첫 카드에 대고 다시 본다
-		fixedPicks = [{ productId: top.productId, label: '리뷰가 가장 많은 상품', reason: `${storeOf(top)} · ${reviewText(top)} · ${ratingText(top)}` }, ...fixedPicks.filter((k) => k.productId !== top.productId)
+		fixedPicks = [{ productId: top.productId, label: live.length > 1 ? '판매 중인 상품 중 리뷰 최다' : '지금 살 수 있는 상품', reason: `${storeOf(top)} · ${reviewText(top)} · ${ratingText(top)}` }, ...fixedPicks.filter((k) => k.productId !== top.productId)
 			.map((k) => (k.label === OTHER_STORE && byId.get(k.productId)?.store === top.store ? { ...k, label: NEUTRAL } : k))];
 	}
 	// 첫 상품이 바뀌어 '다른 선택지'가 같은 판매처가 됐으면, 다른 판매처 상품이 남아 있는 한 그것으로 바꾼다
 	const altOk = (s) => live.some((p) => p !== top && tells(s, p) && (!topGone || !other || p.store !== top.store));
+	const topNow = `${storeOf(top)}의 상품(${reviewText(top)}, ${ratingText(top)})`;
 	const fixed = sentences.map((s) => {
-		if (TOP_REVIEW.test(s) && !topOk(s)) return `리뷰가 가장 많은 상품은 ${storeOf(top)}의 상품(${reviewText(top)}, ${ratingText(top)})이다.`;
+		if (TOP_REVIEW.test(s) && !topOk(s)) return live.length > 1 ? `지금 판매 중인 상품 가운데 리뷰가 가장 많은 것은 ${topNow}이다.` : `지금 살 수 있는 상품은 ${topNow} 하나다.`;
 		if (ALT.test(s) && !altOk(s)) return other ? `다른 선택지로는 ${storeOf(other)}의 상품(${ratingText(other)}, ${reviewText(other)})이 있다.` : null;
 		if (TOP_RATING.test(s) && !named(s).some(isTop)) return null;
 		if (SECOND.test(s) && !named(s).some(isSecond)) return null;
