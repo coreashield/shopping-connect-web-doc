@@ -7,6 +7,7 @@
 //   node --env-file=<SUPABASE_URL·SUPABASE_SERVICE_KEY 있는 .env> scripts/build_guide_prices.mjs [--dry]
 //     --dry : 파일을 쓰지 않고 요약과 재작성 후보(판매 중 4개 미만 · 가격 1위가 바뀜)만 출력
 //   안전: 읽은 상품이 필요한 상품의 95% 미만이면 파일을 쓰지 않는다(일부만 덮어쓰지 않게).
+//         여행 상품만 못 읽었으면 여행 줄은 어제 것을 그대로 두고 가이드 가격은 갱신한다(⚠ 줄이 로그에 남는다).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -68,10 +69,13 @@ console.log(`가격 바뀜 ${cells}칸/${gChanged}편 · 판매 종료(OFF) ${cO
 console.log(`재작성 후보 ${rewrite.length}편 (판매 중 4개 미만 ${rewrite.filter((x) => x.live < 4).length} · 가격 1위 바뀜 ${rewrite.filter((x) => x.cheapestBefore && x.cheapestAfter !== x.cheapestBefore).length})`);
 const trips = readGuides(TRAVEL_DIR);
 const tripIds = idsOf(trips).filter((x) => !prices[x]);
-const tripRows = entriesFromRows(await readRows(tripIds), day);
-const ended = endedOnly(tripRows);
+const tripRows = entriesFromRows(await readRows(tripIds).catch((e) => { console.error(e.message); return []; }), day);
+const tripsRead = Object.keys(tripRows).length >= tripIds.length * 0.95;
+const old = tripsRead ? {} : JSON.parse(fs.readFileSync(OUT, 'utf8'));
+const ended = endedOnly(tripsRead ? tripRows : Object.fromEntries(tripIds.filter((x) => old[x]).map((x) => [x, old[x]])));
 console.log(`여행 비교 글 ${trips.length} · 상품 ${tripIds.length} · DB 에서 읽음 ${Object.keys(tripRows).length} · 꺼짐 ${Object.keys(ended).length}`);
-if (got < ids.length * 0.95 || Object.keys(tripRows).length < tripIds.length * 0.95) { console.error(`읽은 상품이 가이드 ${got}/${ids.length} · 여행 ${Object.keys(tripRows).length}/${tripIds.length} — 95% 미만이라 파일을 쓰지 않는다`); process.exit(2); }
+if (!tripsRead) console.error('⚠ 여행 상품을 95% 미만으로 읽어 여행 줄은 어제 것을 그대로 쓴다');
+if (got < ids.length * 0.95) { console.error(`읽은 상품이 ${got}/${ids.length} — 95% 미만이라 파일을 쓰지 않는다`); process.exit(2); }
 if (DRY) { console.log('dry — 파일 안 씀'); process.exit(0); }
 Object.assign(prices, ended);
 const sorted = Object.fromEntries(Object.keys(prices).sort().map((k) => [k, prices[k]]));

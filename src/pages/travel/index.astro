@@ -33,8 +33,8 @@ const guideCards = (await getTravelGuides())
 const scope = guideCards.some((c) => c.domestic) ? '국내·해외' : '해외';
 const title = `${scope} 여행 상품 비교 가이드`;
 const tripTitle = `네이버 해외 패키지여행 ${trips.length}개`;
-const description = `${scope} 투어·배편 같은 여행 상품을 목적지별로 비교한 가이드 ${guideCards.length}편. 판매처, 리뷰 수, 평점, 코스 표기를 한 표로 비교하고 가격은 판매처에서 확인한다.`;
-const summary = `이 페이지는 네이버 쇼핑에서 파는 ${scope} 여행 상품을 목적지별로 비교한 가이드 ${guideCards.length}편의 목록이다. ${guideCards.slice(0, 5).map((c) => c.query).join(', ')} 등을 다룬다. 가이드마다 판매처, 리뷰 수, 평점, 상품명에 적힌 코스를 한 표로 비교했다. 가격은 날짜와 인원에 따라 달라 가이드에 적지 않았으므로 판매처에서 확인해야 한다. 맨 아래 표는 네이버 티켓·패키지의 해외 패키지여행 ${trips.length}개이고, 출발일이 남은 상품은 ${openTrips}개다.`;
+const description = `${scope} 투어·배편 같은 여행 상품을 목적지별로 비교한 가이드 ${guideCards.length}편. 판매처, 리뷰 수, 평점, 코스 표기를 비교하고 가격은 판매처에서 확인한다.`;
+const summary = `이 페이지는 네이버 쇼핑에서 파는 ${scope} 여행 상품을 목적지별로 비교한 가이드 ${guideCards.length}편의 목록이다. ${guideCards.slice(0, 5).map((c) => c.query).join(', ')} 등을 다룬다. 가이드마다 판매처, 리뷰 수, 평점, 상품명에 적힌 코스를 비교했다. 가격은 날짜와 인원에 따라 달라 가이드에 적지 않았으므로 판매처에서 확인해야 한다. 맨 아래 표는 네이버 티켓·패키지의 해외 패키지여행 ${trips.length}개이고, 출발일이 남은 상품은 ${openTrips}개다.`;
 
 const ld = [
 	{
@@ -109,7 +109,7 @@ const ld = [
 								{c.image && <img src={c.image} alt={c.title} loading="lazy" />}
 								<div class="tg-body">
 									<div class="tg-title">{c.title}</div>
-									<div class="tg-meta">상품 {c.count}개 · {TRAVEL_PRICE_ON ? `${won(c.min)}${c.max !== c.min ? `~${won(c.max)}` : ''}` : `가격은 ${PRICE_CELL}`}</div>
+									<div class="tg-meta">판매 중 상품 {c.count}개 · {TRAVEL_PRICE_ON ? `${won(c.min)}${c.max !== c.min ? `~${won(c.max)}` : ''}` : `가격은 ${PRICE_CELL}`}</div>
 								</div>
 							</a>
 						))}

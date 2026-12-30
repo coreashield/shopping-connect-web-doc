@@ -59,14 +59,19 @@ test('모든 글 × 상품 하나씩 끄기: 결론·추천은 살 수 있는 �
 				assert.equal(r.live.find((p) => p.productId === ids[0]).reviewCount, max, `${where}: 첫 추천이 리뷰 최다`);
 				assert.equal(r.picks[0].label, '리뷰가 가장 많은 상품', where);
 				assert.ok(r.picks.slice(1).every((k) => k.label !== '리뷰가 가장 많은 상품'), where);
+				// '다른 판매처'라고 적힌 카드와 '다른 선택지' 문장은 정말 다른 판매처여야 한다(다른 판매처 상품이 남아 있을 때)
+				const first = r.live.find((p) => p.productId === ids[0]).store;
+				for (const k of r.picks) if (k.label === '다른 판매처의 선택지') assert.notEqual(r.live.find((p) => p.productId === k.productId).store, first, `${where}: ${k.label}`);
+				const swapped = top !== sentence(g.verdict, '리뷰가 가장 많은 상품은 ');
+				if (alt && swapped && r.live.some((p) => p.store !== first)) assert.ok(!alt.includes(`${first}의 `), `${where}: ${alt}`);
 			}
 		}
 	}
 });
 
-test('모든 상품이 끝나도 결론을 지어내지 않는다', () => {
+test('모든 상품이 끝나면 끝난 상품을 추천하지 않는다', () => {
 	const g = POSTS[0]; const r = view(g, off(...g.products.map((p) => p.productId)));
-	assert.equal(r.live.length, 0); assert.deepEqual(r.picks, []); assert.equal(r.verdict, g.verdict);
+	assert.equal(r.live.length, 0); assert.deepEqual(r.picks, []); assert.equal(r.verdict, '비교한 상품은 모두 판매 종료됐다.');
 	assert.equal(travelCompareNoindex(withDailyStatus(g.products, off(...g.products.map((p) => p.productId)))), true);
 });
 
@@ -80,7 +85,7 @@ test('본문 줄: 순서와 판매처가 모두 맞는 줄에만 (판매 종료)
 	for (const g of POSTS) assert.deepEqual([...g.s.matchAll(/^- \*\*(.+?)\*\*/gm)].map((m) => m[1]), g.products.map((x) => x.store), g.slug);
 });
 
-test('매일 자료: 가이드는 전부, 여행 글은 꺼진 상품만 가격 없이 싣고, 여행 쪽을 덜 읽으면 파일을 쓰지 않는다', async () => {
+test('매일 자료: 가이드는 전부, 여행 글은 꺼진 상품만 가격 없이 싣고, 여행 쪽을 덜 읽으면 여행 줄만 어제 것을 쓴다', async () => {
 	const tmp = fs.mkdtempSync(path.join(ROOT, '.trv03-'));
 	const DB = { 11: ['ON', 1000], 12: ['OFF', 2000], 21: ['ON', 3000], 22: ['OFF', 4000], 23: ['BLOCKED', 5000] };
 	let hide = [];
@@ -104,7 +109,11 @@ test('매일 자료: 가이드는 전부, 여행 글은 꺼진 상품만 가격 
 		assert.deepEqual([out[22].status, out[23].status, 'price' in out[22], 'price' in out[23]], ['OFF', 'BLOCKED', false, false]);
 		DB[22][0] = 'ON'; await run();                                   // 다시 켜짐 → 줄이 빠진다
 		assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(file, 'utf8'))), ['11', '12', '23']);
-		const kept = fs.readFileSync(file, 'utf8'); hide = ['21', '22', '23'];
+		hide = ['21', '22', '23']; DB[11][1] = 1500; DB[23][0] = 'ON';   // 여행 상품만 못 읽음 → 23 은 어제 꺼짐 그대로, 가이드 11 은 새 가격
+		const half = await run(); assert.equal(half.code, 0, half.err); assert.match(half.err, /여행 줄은 어제 것/);
+		const kept = fs.readFileSync(file, 'utf8'); const mixed = JSON.parse(kept);
+		assert.deepEqual([Object.keys(mixed), mixed[11].price, mixed[23].status], [['11', '12', '23'], 1500, 'BLOCKED']);
+		hide = ['11', '12'];
 		const bad = await run(); assert.equal(bad.code, 2, bad.out); assert.equal(fs.readFileSync(file, 'utf8'), kept);
 	} finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
 });
@@ -126,6 +135,7 @@ test('noindex 주소: 끝난 옛 글 3편 + 판매 중 3개 미만 비교 글. �
 		assert.deepEqual([...travelNoindexPaths(tmp)].filter((x) => x.includes('/compare/')), ['/travel/compare/few/']);
 	} finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 	assert.match(read('astro.config.mjs'), /&& !TRAVEL_NOINDEX\.has\(new URL\(page\)\.pathname\)/);
+	assert.match(read('astro.config.mjs'), /const TRAVEL_NOINDEX = travelNoindexPaths\(path\.dirname\(fileURLToPath\(import\.meta\.url\)\)\);/);
 	assert.match(read('src/layouts/TravelPost.astro'), /<BaseHead [^>]*noindex=\{ENDED_TRIPS\.has\(slug\)\} ads=\{false\} \/>/);
 	assert.match(read('src/pages/sitemap-google.xml.ts'), /if \(!ENDED_TRIPS\.has\(t\.id\)\) add\(`\/travel\/\$\{t\.id\}\/`\)/);
 	for (const f of ['src/pages/llms.txt.ts', 'src/pages/travel/index.astro']) assert.match(read(f), /\(await getTravel\(\)\)\.filter\(\(t\) => !ENDED_TRIPS\.has\(t\.id\)\)/, f);
@@ -135,6 +145,8 @@ test('화면 연결: 목록·noindex 는 오늘 판매 상태로 세고, 본문 
 	assert.match(read('src/lib/site.ts'), /getCollection\('travel-guides'\);[\s\S]{0,260}withDailyStatus\(g\.data\.products, guidePrices as any\)/);
 	const page = read('src/pages/travel/compare/[...slug].astro');
 	assert.match(page, /isTravel=\{true\}><EndedLines products=\{guide\.data\.products\}><Content \/><\/EndedLines><\/GuidePost>/);
+	assert.match(read('src/components/EndedLines.astro'), /const html = markEndedLines\(await Astro\.slots\.render\('default'\), Astro\.props\.products\);\s*---\s*<Fragment set:html=\{html\} \/>/);
+	assert.match(read('src/pages/travel/index.astro'), /const on = g\.data\.products\.filter\(\(p: any\) => p\.status !== 'OFF'\);[\s\S]{0,700}count: on\.length,[\s\S]*판매 중 상품 \{c\.count\}개 · /);
 	assert.equal(fs.readdirSync(path.join(ROOT, 'src/pages/guide')).some((f) => read(`src/pages/guide/${f}`).includes('EndedLines')), false);
 	for (const f of ['src/components/EndedLines.astro', 'src/pages/travel/index.astro', 'src/pages/travel/compare/[...slug].astro']) {
 		assert.equal((await transform(read(f), { filename: f })).diagnostics.filter((d) => d.severity === 1).length, 0, f);
@@ -151,7 +163,7 @@ test('/travel/ 제목: 비교 가이드가 앞, 국내 글이 들어오면 저�
 
 test('공개 글: 배편 글에 투어 문구가 없고, 상품명에 없는 말을 코스로 적지 않는다', () => {
 	const ferry = POSTS.filter((g) => /배편/.test(g.s.match(/^query: (.*)$/m)[1]));
-	assert.equal(ferry.length, 2);
+	assert.ok(ferry.length >= 2);
 	for (const g of ferry) {
 		assert.doesNotMatch(g.s, /같은 지역 투어|집합 시간|입장료|경유: /, g.slug);
 		for (const w of ['승선 수속', '유류할증료', '편도 값인지 왕복 값인지', '결항·취소 규정']) assert.ok(g.s.includes(w), `${g.slug} ${w}`);

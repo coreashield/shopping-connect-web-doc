@@ -32,5 +32,7 @@ test('OPT-31 기존 목록 보존: 패키지 표와 안내 문구는 OPT-31 이�
 	const table = (s) => s.replace(/\r/g, '').slice(s.replace(/\r/g, '').indexOf('<table>'), s.replace(/\r/g, '').indexOf('</main>'));
 	const before = table(execFileSync('git', ['show', '3c859d4b:src/pages/travel/index.astro'], { encoding: 'utf8' }));
 	assert.ok(before.includes('effectiveTripStatus'));
-	assert.equal(table(read('src/pages/travel/index.astro')), before);
+	const now = read('src/pages/travel/index.astro');
+	assert.equal(table(now), before);
+	assert.match(now, /'@type': 'ItemList',\s*name: tripTitle,\s*itemListElement: trips\.map\(\(t, i\) => \(\{/);   // 표와 같은 상품 목록의 구조화 자료
 });

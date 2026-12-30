@@ -10,6 +10,7 @@ const TOP_RATING = /평점[이은]?\s?(가장|제일)\s?높|최고\s?평점/;
 const LOWEST = /가격[이은도]?\s?(가장|제일)\s?(낮|싸|싼|저렴)|최저\s?가/;
 const SECOND = /두\s?번째로\s?(낮|싸|싼|저렴)/;
 const NEUTRAL = '함께 비교할 상품';
+const OTHER_STORE = '다른 판매처의 선택지';
 const TOP_REVIEW = /^리뷰가 가장 많은 상품은 /;
 const ALT = /^다른 선택지로는 /;
 
@@ -44,7 +45,7 @@ export function fixTravelClaims({ products = [], picks = [], verdict }) {
 		const badSecond = SECOND.test(text) && !isSecond(p);
 		if (!badRating && !badLowest && !badSecond) return pick;
 		const otherStore = p.store && picks.every((q) => q === pick || byId.get(q.productId)?.store !== p.store);
-		const label = badLowest && isSecond(p) ? '1인 가격이 두 번째로 낮은 상품' : badRating && otherStore ? '다른 판매처의 선택지' : NEUTRAL;
+		const label = badLowest && isSecond(p) ? '1인 가격이 두 번째로 낮은 상품' : badRating && otherStore ? OTHER_STORE : NEUTRAL;
 		const reasonClaims = TOP_RATING.test(pick.reason) || LOWEST.test(pick.reason) || SECOND.test(pick.reason);
 		return { ...pick, label, ...(reasonClaims ? { reason: `${storeOf(p)} · 1인 ${fmt(p.price)}원 · ${reviewText(p)}` } : {}) };
 	});
@@ -61,13 +62,19 @@ export function fixTravelClaims({ products = [], picks = [], verdict }) {
 	const live = byReviews.filter((p) => !p.discontinued);
 	const top = live[0];
 	const other = top && live.find((p) => p.store !== top.store);
+	if (!top) return { picks: fixedPicks, verdict: '비교한 상품은 모두 판매 종료됐다.' };
 	const topOk = (s) => live.some((p) => reviewsOf(p) === reviewsOf(top) && tells(s, p));
-	if (top && sentences.some((s) => TOP_REVIEW.test(s) && !topOk(s))) {
-		fixedPicks = [{ productId: top.productId, label: '리뷰가 가장 많은 상품', reason: `${storeOf(top)} · ${reviewText(top)} · ${ratingText(top)}` }, ...fixedPicks.filter((k) => k.productId !== top.productId)];
+	const topGone = sentences.some((s) => TOP_REVIEW.test(s) && !topOk(s));
+	if (topGone) {
+		// 첫 카드가 바뀌면 남은 카드의 '다른 판매처'도 새 첫 카드에 대고 다시 본다
+		fixedPicks = [{ productId: top.productId, label: '리뷰가 가장 많은 상품', reason: `${storeOf(top)} · ${reviewText(top)} · ${ratingText(top)}` }, ...fixedPicks.filter((k) => k.productId !== top.productId)
+			.map((k) => (k.label === OTHER_STORE && byId.get(k.productId)?.store === top.store ? { ...k, label: NEUTRAL } : k))];
 	}
+	// 첫 상품이 바뀌어 '다른 선택지'가 같은 판매처가 됐으면, 다른 판매처 상품이 남아 있는 한 그것으로 바꾼다
+	const altOk = (s) => live.some((p) => p !== top && tells(s, p) && (!topGone || !other || p.store !== top.store));
 	const fixed = sentences.map((s) => {
-		if (top && TOP_REVIEW.test(s) && !topOk(s)) return `리뷰가 가장 많은 상품은 ${storeOf(top)}의 상품(${reviewText(top)}, ${ratingText(top)})이다.`;
-		if (top && ALT.test(s) && !live.some((p) => p !== top && tells(s, p))) return other ? `다른 선택지로는 ${storeOf(other)}의 상품(${ratingText(other)}, ${reviewText(other)})이 있다.` : null;
+		if (TOP_REVIEW.test(s) && !topOk(s)) return `리뷰가 가장 많은 상품은 ${storeOf(top)}의 상품(${reviewText(top)}, ${ratingText(top)})이다.`;
+		if (ALT.test(s) && !altOk(s)) return other ? `다른 선택지로는 ${storeOf(other)}의 상품(${ratingText(other)}, ${reviewText(other)})이 있다.` : null;
 		if (TOP_RATING.test(s) && !named(s).some(isTop)) return null;
 		if (SECOND.test(s) && !named(s).some(isSecond)) return null;
 		if (LOWEST.test(s) && !lowestTrue(s)) return cheapestOnSale ? `1인 가격이 가장 낮은 상품은 ${storeOf(cheapestOnSale)}의 ${fmt(minPrice)}원 상품(${reviewText(cheapestOnSale)})이다.` : null;
