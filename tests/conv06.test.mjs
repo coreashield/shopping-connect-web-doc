@@ -21,11 +21,21 @@ const OLD = '.guide { max-width: 860px; margin: 0 auto; }';
 const NEW = '.guide { max-width: min(860px, calc(100% - 2em)); margin: 0 auto; }';
 // 고정값: CONV-06 직전 main(d1cf90490, CONV-01 병합 뒤)의 GuidePost.astro (CRLF→LF)
 const BASE_FILE = 'ab0d26b2831a062e376595a619e6467e639c8f5db41d7e5cd259e702320ecdcb';
+// 12/30 CON-15 가 바꾼 조각 [지금, 전]: import 2줄·계산 1줄(설명 1줄)·날짜 문구 네 자리. 이것만 되돌리면 전과 같아야 한다(그래서 위 고정값은 그대로다)
+const CON15 = [
+	["import { guideTextDate } from '../lib/guide-text-date.mjs';\nimport priceHistory from '../data/price_history.json';\n", ''],
+	[/\/\/ CON-15 \(12\/25\)[^\n]*\nconst dated = [^\n]*\n/, ''],
+	['{dated ? <p class="price-note">{dated.note}</p> : !hidePrice', '{!hidePrice'],
+	["${dated && p.priceChanged ? dated.pick : ''}", ''],
+	['${dated ? dated.table : `가격은 ${checkedLabel} 판매처 표시 기준`}(배송비', '가격은 ${checkedLabel} 판매처 표시 기준(배송비'],
+	[': dated ? dated.basis : `가격', ': `가격'],
+];
+const undoCon15 = (src) => CON15.reduce((s, [now, old]) => { assert.equal(s.split(now).length, 2, `CON-15 조각 1번: ${now}`); return s.replace(now, () => old); }, src);
 
 test('되돌림 검사: 바꾼 한 줄만 되돌리면 GuidePost.astro 가 main 과 같다', () => {
 	assert.equal(SRC.split(NEW).length - 1, 1, '새 줄 1번');
 	assert.ok(!SRC.includes(OLD), '옛 줄 없음');
-	assert.equal(sha(SRC.replace(NEW, OLD)), BASE_FILE);
+	assert.equal(sha(undoCon15(SRC).replace(NEW, OLD)), BASE_FILE);
 });
 
 test('컴파일: 오류 0, 컴파일된 head·스타일 범위 그대로, CSS 는 .guide 의 max-width 한 곳만 다르다', async () => {
