@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { isProductPhoto } from '../../scripts/lib/product_photo.mjs';
 import { isNaverLink } from '../lib/affiliate.js';
 import { loadHistory, appendToday, saveHistory, kstToday, readPairFromHead } from '../../scripts/lib/price_history.mjs';
+import { writePriceCheck } from './price_check.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SITE_DIR = path.resolve(HERE, '..');
@@ -470,6 +471,8 @@ async function main() {
   if (DRY) { console.log('DRY — DB 쓰지 않음'); console.log(JSON.stringify(pages.find((x) => x.wave === 1)?.data, null, 1).slice(0, 3000)); }
   else await upsert(pages);
   await retire(pages, products, blog, byCat);
+  // REV-15a: 분류 카드의 "12월 30일 확인한 가격" — DB 반영이 끝난 뒤에 쓴다(가격과 날짜가 같은 회차)
+  writePriceCheck(path.join(outDir, 'price_check.json'), products.filter((p) => seen.has(String(p.product_id))));
 }
 
 if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/')}` || process.argv[1]?.endsWith('build_product_pages.mjs')) {

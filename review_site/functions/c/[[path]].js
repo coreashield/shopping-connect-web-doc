@@ -1,13 +1,17 @@
 // 분류 페이지 /c/{대}/{중}/.../?page=N — 점수 순 목록 30개씩
 // 11/8: 1쪽 맨 위 TOP 5 한눈에 비교표(pos=cat_table, 상품명 칸 고정) + ItemList 스키마
 //       세그먼트 /c/{…세부}/{under-100k|100k-300k|reviews-1k|on-sale}/ — lib/segments.js PILOT 분류만
+//   12/30 REV-15a: 카드 30개에 구매 버튼(pos=cat_card)과 가격 확인 문구. 클릭이 전부 TOP 5 표(cat_table)에서만 나오고 있었다.
 //   12/12 OPT-13: 세부 분류(하위 분류 없음) 1쪽에만 "이 분류 비교" 링크 1개 — 비교 페이지가 있는 300개 분류만(_data/vs.json, DB 조회 없음)
-import { sb, getCats, getVs, cached, CARD_COLS } from '../../lib/db.js';
+import { sb, getCats, getVs, getPriceCheck, cached, CARD_COLS } from '../../lib/db.js';
 import { layout, img, card, catHref, breadcrumb, breadcrumbLd, esc, fmtN, won, wonShort, cntShort, html, notFound, SITE } from '../../lib/render.js';
 import { SEGMENTS, pilotTabs, REDUNDANT_SHARE } from '../../lib/segments.js';
 import { VS_ENABLED } from '../../lib/vs.js';
 
 const PER = 30;
+
+// 날짜는 그날 상품 목록과 맞춰 본 상품에만 붙인다. 확인되지 않은 상품은 날짜 대신 확인을 권한다.
+const priceNote = (p, { date, no }) => (!date ? '' : no.has(String(p.product_id)) ? '가격은 판매 페이지에서 확인해 주세요' : `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일 확인한 가격`);
 
 function compareTable(rows, title, pos) {
   if (rows.length < 2) return '';
@@ -61,6 +65,7 @@ export async function onRequestGet(context) {
     const canonical = `${SITE.origin}${catHref(segs)}${page > 1 ? `?page=${page}` : ''}`;
     const nav = pages > 1 ? `<nav class="pager">${page > 1 ? `<a href="?page=${page - 1}" rel="prev">이전</a>` : ''}<span>${page} / ${pages}</span>${page < pages ? `<a href="?page=${page + 1}" rel="next">다음</a>` : ''}</nav>` : '';
     const vs = VS_ENABLED && isLeaf && page === 1 ? (await getVs(context))[path] : null;
+    const check = await getPriceCheck(context);
     const body = `
 ${breadcrumb(segs.slice(0, -1), last)}
 <section class="page-head">
@@ -72,7 +77,8 @@ ${breadcrumb(segs.slice(0, -1), last)}
 </section>
 ${page === 1 ? compareTable(rows.slice(0, 5), `${last} TOP 5 한눈에 비교`, 'cat_table') : ''}${vs ? `
 <section class="kcard" style="margin:16px 0"><h2 class="kh">이 분류 비교</h2><p><a href="${esc(vs.href)}">${esc(vs.title)} →</a></p></section>` : ''}
-<div class="pgrid" role="list">${rows.map((p, i) => card(p, 'cat', page === 1 ? i + 1 : (page - 1) * PER + i + 1)).join('')}</div>
+<p class="fine" style="margin:16px 0;text-align:left">${check.date ? '날짜가 적힌 가격은 그날 네이버 쇼핑 커넥트 상품 목록과 맞춰 본 값입니다. ' : ''}옵션·할인에 따라 판매 페이지 가격과 다를 수 있습니다. 가격 확인 버튼은 제휴 링크입니다(구매 시 수수료를 받을 수 있음).</p>
+<div class="pgrid" role="list">${rows.map((p, i) => card(p, 'cat', page === 1 ? i + 1 : (page - 1) * PER + i + 1, { buy: 'cat_card', note: priceNote(p, check) })).join('')}</div>
 ${nav}`;
     return html(layout({
       title: `${last} 추천 순위·후기 비교 ${fmtN(total)}개${page > 1 ? ` (${page}쪽)` : ''} | ${SITE.name}`,
