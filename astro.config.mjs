@@ -16,6 +16,7 @@ import remarkDisclosure from './src/lib/remark-disclosure.mjs';
 import remarkImagePerf from './src/lib/remark-image-perf.mjs';
 import remarkGuideClean from './src/lib/remark-guide-clean.mjs';
 import { GUIDE_CLEAN_SITES } from './src/lib/guide-clean.mjs';
+import { travelNoindexPaths } from './src/lib/travel-noindex.mjs';
 
 // 사이트맵 <lastmod>용 URL→최종수정일 맵.
 // 글이 재발행·수정되는 사이트라 lastmod가 없으면 구글이 재크롤 우선순위를 못 정한다.
@@ -201,6 +202,7 @@ function buildPrunedSet() {
 	return new Set(ids.map((id) => `${SITE_BASE}/blog/${id}/`));
 }
 const PRUNED = buildPrunedSet();
+const TRAVEL_NOINDEX = travelNoindexPaths(path.dirname(fileURLToPath(import.meta.url)));
 
 
 // https://astro.build/config
@@ -222,6 +224,7 @@ export default defineConfig({
 			//   해놓고 사이트맵으로 제출하면 서로 어긋난 신호라 여기서도 뺀다.
 			//   /blog/ 1페이지는 슬러그에 숫자가 없어 그대로 남는다.
 			filter: (page) => !/\/blog\/\d+\/?$/.test(page) && !NON_CANONICAL.has(page) && !SOFT_DEAD.has(page) && !PRUNED.has(page)
+				&& !TRAVEL_NOINDEX.has(new URL(page).pathname)   // TRV-03: noindex 인 여행 글
 				// 서브사이트의 /travel/ 은 홈으로 보내는 빈 리디렉트 페이지(여행은 본체만) — 사이트맵에서 뺀다(10/20 점검)
 				&& !(SITE_CATEGORY_ENV && /\/travel\/?$/.test(page))
 				// 가격 데이터 리포트(/data/)는 본체에만 있다 — 서브사이트의 /data/ 는 본체로 보내는 리디렉트 페이지(11/11)

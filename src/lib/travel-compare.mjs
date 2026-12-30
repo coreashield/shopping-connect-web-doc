@@ -12,6 +12,13 @@ export function effectiveTripStatus(status, departureDate, today = kstToday()) {
   return status;
 }
 
+/**
+ * TRV-03 (12/30 대표 지시 "자동 on/off"): 매일 아침 갱신되는 판매 상태(src/data/guide_prices.json)를 상품에 반영한다.
+ * 꺼진 상품(OFF)과 차단 상품(BLOCKED)은 OFF. 파일에 없으면 글에 적힌 그대로 → 다시 켜지면 저절로 돌아온다.
+ */
+export const withDailyStatus = (products = [], prices = {}) =>
+  products.map((p) => (['OFF', 'BLOCKED'].includes(prices[p.productId]?.status) ? { ...p, status: 'OFF' } : p));
+
 /** 비교 가이드에서 판매 중으로 볼 상품 수 (status 'OFF' 만 제외 — 표기 없으면 판매 중) */
 export const onSaleCount = (products = []) => products.filter((p) => p && p.status !== 'OFF').length;
 
@@ -19,3 +26,6 @@ export const onSaleCount = (products = []) => products.filter((p) => p && p.stat
 export const travelCompareNoindex = (products = [], min = 3) => onSaleCount(products) < min;
 
 export const TRAVEL_COMPARE_BASE = '/travel/compare/';
+
+/** TRV-03: 출발이 지나 더는 살 수 없는 옛 여행 상품 글. 주소는 그대로 열리지만 색인·사이트맵·/travel/ 목록에서 뺀다 */
+export const ENDED_TRIPS = new Set(['china-chenzhou-5d', 'khaolak-phuket-honeymoon-6n8d', 'mongolia-ulaanbaatar-4n5d']);

@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getGuides, getPosts, getTravel, getTravelGuides } from '../lib/site';
-import { travelCompareNoindex, TRAVEL_COMPARE_BASE } from '../lib/travel-compare.mjs';
+import { travelCompareNoindex, TRAVEL_COMPARE_BASE, ENDED_TRIPS } from '../lib/travel-compare.mjs';
 import { isPruned } from '../lib/pruned';
 import { categoryList, topicHubs } from '../lib/categories';
 import { isGoogleIndexable, GOOGLE_CORE_GUIDES } from '../lib/google-index';
@@ -50,7 +50,7 @@ export const GET: APIRoute = async () => {
 	const trips = await getTravel();
 	if (trips.length) {
 		add('/travel/');
-		for (const t of trips) add(`/travel/${t.id}/`);
+		for (const t of trips) if (!ENDED_TRIPS.has(t.id)) add(`/travel/${t.id}/`);
 	}
 	// TASK-047: 여행 비교 가이드(/travel/compare/, OPT-29) — 판매 중 3개 미만(noindex) 글은 넣지 않는다
 	for (const g of await getTravelGuides()) if (!travelCompareNoindex(g.data.products)) add(`${TRAVEL_COMPARE_BASE}${g.id}/`, day(g.data.updatedDate ?? g.data.pubDate));
