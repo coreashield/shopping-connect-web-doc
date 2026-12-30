@@ -11,6 +11,7 @@ import { isGoogleIndexable } from '../../lib/google-index';
 import { comparePrimary, pidOf } from '../../lib/canonical';
 import { firstBodyImage, postThumb } from '../../lib/snippet';
 import { factsOf } from '../../lib/facts';
+import { factsFor } from '../../lib/facts-for.mjs';
 import { offRescue, isDbOff } from '../../lib/off-rescue.mjs';
 import { offAltCards } from '../../lib/blog-conv.mjs';
 import { OFF_PRODUCTS } from '../../lib/off-products';
@@ -109,6 +110,6 @@ const offAlts = offAltCards(relatedPosts.slice(0, 5).map((p, i) => ({
 })), { off: !!rescue || ((post.data as any).saleStatus === 'discontinued' && !revived), sub: CURRENT_SUB?.slug ?? null });
 ---
 
-<BlogPost {...post.data} facts={factsOf(pid)} sections={sections} relatedCards={relatedCards} offAlts={offAlts} offRescue={rescue} revived={revived} bodyImage={firstBodyImage(post.body)} guideLink={guideLink} relatedPosts={relatedPosts} hub={hub} comparison={comparison} compareTop={isCompareTop(post.id)} faq={faq} googleNoindex={googleNoindex} noindex={softDead || isPruned(post.id)} ads={false} headings={headings} canonicalPath={canonicalPath}>
+<BlogPost {...post.data} facts={factsFor(factsOf(pid), post.data.productPrice, CURRENT_SUB?.slug)} sections={sections} relatedCards={relatedCards} offAlts={offAlts} offRescue={rescue} revived={revived} bodyImage={firstBodyImage(post.body)} guideLink={guideLink} relatedPosts={relatedPosts} hub={hub} comparison={comparison} compareTop={isCompareTop(post.id)} faq={faq} googleNoindex={googleNoindex} noindex={softDead || isPruned(post.id)} ads={false} headings={headings} canonicalPath={canonicalPath}>
 	<Content />
 </BlogPost>
