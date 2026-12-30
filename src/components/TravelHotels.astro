@@ -1,0 +1,20 @@
+---
+// HTL-00: 여행 비교 글의 숙소 링크. part="notice" 는 맨 위 고지에 붙는 문장, 없으면 본문 아래 상자. 숙소가 없는 글에서는 아무것도 그리지 않는다.
+//   스타일을 태그에 직접 적은 까닭: <style> 을 두면 GuidePost 를 쓰는 모든 가이드의 CSS 파일이 바뀐다.
+import links from '../data/travel-hotel-links.json';
+import { hotelsFor, hotelTitle, HOTEL_NOTICE, HOTEL_BUTTON, HOTEL_PRICE_NOTE } from '../lib/travel-hotels.mjs';
+const { slug, part = 'box' } = Astro.props as { slug: string; part?: 'notice' | 'box' };
+const hotels: any[] = hotelsFor(links as any[], slug);
+---
+{hotels.length > 0 && (part === 'notice' ? ` ${HOTEL_NOTICE}` : <section class="travel-hotels" aria-labelledby="travel-hotels" style="margin:2.2em 0;padding:1em 1.1em 1.1em;border:1px solid #c9d8ec;border-radius:10px;background:#f4f8fd">
+	<h2 id="travel-hotels" style="font-size:1.15em;margin:0 0 .3em">{hotelTitle(hotels)}</h2>
+	<p style="font-size:.9em;color:rgb(var(--gray));margin:0 0 .9em">위 상품과 따로 예약하는 숙소입니다. {HOTEL_PRICE_NOTE}하세요.</p>
+	<div style="display:flex;flex-wrap:wrap;gap:.7rem">
+		{hotels.map((h) => (
+			<div style="flex:1 1 230px;display:flex;flex-direction:column;gap:.55em;padding:.8em;border:1px solid rgb(var(--gray-light));border-radius:8px;background:#fff">
+				<div style="font-weight:600;line-height:1.35">{h.name}</div>
+				<a href={h.url} rel="nofollow sponsored noopener noreferrer" target="_blank" style="margin-top:auto;display:block;text-align:center;padding:.65em .5em;border-radius:6px;background:#1f5fbf;color:#fff;font-weight:600;text-decoration:none">{HOTEL_BUTTON}</a>
+			</div>
+		))}
+	</div>
+</section>)}

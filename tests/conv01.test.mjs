@@ -15,6 +15,7 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g,
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const SRC = read('src/layouts/GuidePost.astro');
 const IMPORTS = "import { isLogoImage, isProductPhoto } from '../lib/snippet';\nimport { trustLine, topProduct, shortName, stickyAction, sizedPhoto } from '../lib/guide-conv.mjs';\n";
+const HOTELS = "import TravelHotels from '../components/TravelHotels.astro';\n"; // 12/30 HTL-00: import 한 줄(여행 글에서만 쓰는 숙소 상자). 역시 빼고 비교한다
 const BLOCK = /\/\/ ── CONV-01 \(12\/28\)[\s\S]*?\/\/ ── CONV-01 끝\n/;
 // 고정값: CONV-01 직전 main(e7d028b1c)의 GuidePost.astro. head 를 일부러 바꾸는 PR 은 이 값을 같이 바꾼다.
 //   12/28 CONV-06: <head> 안 <style> 의 .guide max-width 한 줄(모바일 폭) → headSrc·css 갱신. 그 한 줄만 다르다는 것은 tests/conv06.test.mjs 가 검사.
@@ -28,7 +29,8 @@ const BASE = {
 test('head 0바이트: import 2줄과 CONV-01 블록을 빼면 파일 처음부터 </head> 까지가 main 과 같다', () => {
 	assert.ok(SRC.includes(IMPORTS), 'import 2줄');
 	assert.match(SRC, BLOCK, 'CONV-01 블록');
-	const stripped = SRC.replace(IMPORTS, '').replace(BLOCK, '');
+	assert.ok(SRC.includes(HOTELS), 'HTL-00 import');
+	const stripped = SRC.replace(IMPORTS, '').replace(HOTELS, '').replace(BLOCK, '');
 	assert.equal(sha(stripped.slice(0, stripped.indexOf('</head>') + 7)), BASE.headSrc);
 	// 블록에서 새로 만든 이름은 head 에서 쓰지 않는다
 	const head = SRC.slice(SRC.indexOf('<!doctype html>'), SRC.indexOf('</head>'));

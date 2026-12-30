@@ -12,6 +12,7 @@ import { TRAVEL_PRICE_ON, PRICE_CELL, PRICE_NOTE, hideProductPrices, hideTravelP
 import guidePrices from '../data/guide_prices.json';
 import { isLogoImage, isProductPhoto } from '../lib/snippet';
 import { trustLine, topProduct, shortName, stickyAction, sizedPhoto } from '../lib/guide-conv.mjs';
+import TravelHotels from '../components/TravelHotels.astro';
 
 type MoreLink = { href: string; title: string };
 // OPT-29: basePath·noindex·isTravel 은 여행 비교 가이드(/travel/compare/)용(isTravel: 카드·표 상품 사진, 표 머리 '코스·특징'). 기본값이면 기존 /guide/ 와 출력이 같다.
@@ -121,7 +122,7 @@ const topPick: any = topProduct(pickRows, tableRows);
 		<main class="guide">
 			<article>
 				{/* 11/16: 고지를 제목 위로 — 제목 아래 첫 글(결론)이 네이버 검색 결과 설명란에 실리도록. 고지는 여전히 글의 첫 부분에 있다 */}
-				<p class="disclosure">{disclosure}</p>
+				<p class="disclosure">{disclosure}{isTravel && <TravelHotels slug={slug} part="notice" />}</p>
 				<h1>{title}</h1>
 				<p class="meta">{query} 비교 가이드 · {pubDate.toISOString().slice(0, 10)} {hidePrice ? '발행' : '기준'} · 상품 {products.length}개</p>
 				{/* 10/5: 검색어 칩("…내돈내산" 등) 화면 노출 제거 — 키워드 나열은 스팸 신호. 데이터(related)는 프론트매터에 그대로 둔다 */}
@@ -176,7 +177,7 @@ const topPick: any = topProduct(pickRows, tableRows);
 						</div>
 					))}
 				</section>}
-				<div class="body">{bodyHtml === null ? <slot /> : <Fragment set:html={bodyHtml} />}</div>
+				<div class="body">{bodyHtml === null ? <slot /> : <Fragment set:html={bodyHtml} />}</div>{isTravel && <TravelHotels slug={slug} />}
 				{faq.length > 0 && (
 					<section class="faq">
 						<h2>자주 묻는 질문</h2>
