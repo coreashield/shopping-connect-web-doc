@@ -5,6 +5,7 @@
 // 원본: naver_brand_connect/tools/verify_web_doc_build.js — 이 저장소 단독 워크플로(deploy-sites.yml)용 사본.
 import fs from 'fs';
 import path from 'path';
+import { hotelPageProblems } from '../src/lib/travel-hotel-post.mjs';
 
 const DIST = process.argv[2] || 'dist';
 const BLOG_DIR = path.join(DIST, 'blog');
@@ -49,6 +50,16 @@ console.log(`🔍 검증: ${checked}개 글 확인, 빈 본문 ${empties.length}
 if (empties.length) {
 	console.error('❌ 본문이 빈 글:');
 	for (const e of empties) console.error(`   - ${e.slug} (bare <p>=${e.bareP})`);
+	process.exit(1);
+}
+// HTL-02: 호텔 비교 글(/travel/hotel/)은 고지문·발급 링크·금지 문구를 배포 직전에 완성된 페이지로 한 번 더 본다. 글이 없으면 건너뛴다
+const HOTEL_DIR = path.join(DIST, 'travel', 'hotel');
+const hotelBad = (fs.existsSync(HOTEL_DIR) ? fs.readdirSync(HOTEL_DIR) : []).flatMap((slug) => {
+	const f = path.join(HOTEL_DIR, slug, 'index.html');
+	return fs.existsSync(f) ? hotelPageProblems(fs.readFileSync(f, 'utf8')).map((p) => `${slug}: ${p}`) : [];
+});
+if (hotelBad.length) {
+	console.error(`❌ 호텔 비교 글 규칙 위반:\n   - ${hotelBad.join('\n   - ')}`);
 	process.exit(1);
 }
 console.log('✅ 전 글 본문 정상');

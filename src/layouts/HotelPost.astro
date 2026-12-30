@@ -1,0 +1,104 @@
+---
+// HTL-02 (2026-12-30, TASK-080): 호텔 비교 글 화면. 고지 → 제목 → 결론 → 비교표 → 숙소별 설명 → 고르는 기준 → 자주 묻는 질문 → 출처 → 이 도시 투어 글.
+//   요금·평점·리뷰 수는 싣지 않는다. 버튼은 발급받은 naver.me 주소 그대로이고 클릭은 여행 커넥트 화면에서 센다.
+//   사진은 관광공사 원본을 자르거나 글자를 얹지 않고 비율 그대로 보여 주며 바로 아래에 출처와 유형을 적는다(공공누리 제3유형: 변경 금지).
+//   사이트 공통 스타일이 그림 모서리를 둥글게 깎으므로 여기서는 0 으로 되돌린다.
+import BaseHead from '../components/BaseHead.astro';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import { SITE_URL } from '../lib/site';
+import { AUTHOR_NODE, ORGANIZATION } from '../consts';
+import { ASK, HOTEL_BASE, HOTEL_BUTTON, HOTEL_COLS, HOTEL_NOTICE, HOTEL_OFF, HOTEL_PRICE_NOTE, HOTEL_REL, hotelNoindex } from '../lib/travel-hotel-post.mjs';
+
+const { title, description, pubDate, updatedDate, city, query, verdict, hotels, faq, sources, checkedAt, slug, tours = [] } = Astro.props as any;
+const url = `${SITE_URL}${HOTEL_BASE}${slug}/`;
+const ymd = (d: Date) => d.toISOString().slice(0, 10);
+const crumbs = [['홈', '/'], ['여행', '/travel/'], [title, `${HOTEL_BASE}${slug}/`]];
+const ld = [
+	{ '@context': 'https://schema.org', '@type': 'BlogPosting', headline: title, description, datePublished: pubDate.toISOString(), dateModified: (updatedDate ?? pubDate).toISOString(), mainEntityOfPage: url, author: AUTHOR_NODE, publisher: ORGANIZATION },
+	{ '@context': 'https://schema.org', '@type': 'ItemList', name: title, numberOfItems: hotels.length, itemListElement: hotels.map((h: any, i: number) => ({ '@type': 'ListItem', position: i + 1, name: h.name, url: `${url}#stay-${i + 1}` })) },
+	{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map((f: any) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) },
+	{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `${SITE_URL}${path}` })) },
+];
+---
+
+<!doctype html>
+<html lang="ko">
+	<head>
+		<BaseHead title={title} description={description} type="article" publishedTime={pubDate} modifiedTime={updatedDate} noindex={hotelNoindex(hotels)} ads={false} />
+		{ld.map((o) => <script type="application/ld+json" set:html={JSON.stringify(o).replace(/</g, '\\u003c')} />)}
+		<style>
+			.hotel { width: auto; max-width: min(860px, calc(100% - 2em)); margin: 0 auto; }
+			.hotel h1 { font-size: 1.7em; margin: 0 0 .4em; }
+			.hotel h2 { font-size: 1.3em; margin: 1.8em 0 .6em; }
+			.hotel h3 { font-size: 1.1em; margin: 0 0 .2em; }
+			.disclosure { font-size: .85em; color: rgb(var(--gray)); border-left: 3px solid rgb(var(--gray-light)); padding: .4em .8em; margin: 0 0 1em; }
+			.meta, .small { color: rgb(var(--gray)); font-size: .88em; margin: 0 0 1em; }
+			.verdict { background: #f3faf6; border: 1px solid #cdebd9; border-radius: 10px; padding: .9em 1.1em; margin: 0; font-size: 1.05em; line-height: 1.6; }
+			.wrap { overflow-x: auto; margin: 0 0 .6em; }
+			table { border-collapse: collapse; font-size: .88em; min-width: 800px; background: #fff; }
+			th, td { border: 1px solid rgb(var(--gray-light)); padding: .55em .6em; vertical-align: top; text-align: left; word-break: keep-all; }
+			thead th { white-space: nowrap; }
+			th:first-child { position: sticky; left: 0; background: #fff; width: 9em; min-width: 9em; }
+			.buy { display: block; text-align: center; background: #03c75a; color: #fff; text-decoration: none; font-weight: 600; line-height: 1.35; padding: .55em .6em; border-radius: 6px; margin-top: .5em; word-break: keep-all; }
+			.buy:hover { color: #fff; background: #02b350; }
+			.stay { border: 1px solid rgb(var(--gray-light)); border-radius: 10px; padding: 1em 1.1em; margin: 0 0 1em; scroll-margin-top: 1em; }
+			.stay p { margin: 0 0 .6em; }
+			.stay .buy { max-width: 20em; }
+			.stay .buy + .small { margin: .35em 0 0; }
+			figure { margin: .6em 0; }
+			figure img { max-width: 100%; height: auto; object-fit: contain; border-radius: 0; display: block; }
+			.faq details { border-bottom: 1px solid rgb(var(--gray-light)); padding: .6em 0; }
+			.faq summary { cursor: pointer; font-weight: 600; }
+			li { margin: .35em 0; }
+		</style>
+	</head>
+	<body>
+		<Header />
+		<main class="hotel">
+			<article>
+				<p class="disclosure">{HOTEL_NOTICE}</p>
+				<h1>{title}</h1>
+				<p class="meta">{query} 비교 · {ymd(pubDate)} 발행 · 숙소 {hotels.length}곳</p>
+				<p class="verdict">{verdict}</p>
+				<h2 id="compare-table">{query} {hotels.length}곳 한눈 비교표</h2>
+				<div class="wrap">
+					<table>
+						<thead><tr><th scope="col">숙소</th>{HOTEL_COLS.map(([head]: any) => <th scope="col">{head}</th>)}</tr></thead>
+						<tbody>
+							{hotels.map((h: any, i: number) => (
+								<tr>
+									<th scope="row"><a href={`#stay-${i + 1}`}>{h.name}</a>{h.status === 'OFF' ? <span class="small"> {HOTEL_OFF}</span> : <a class="buy" href={h.link} rel={HOTEL_REL} target="_blank">{HOTEL_BUTTON}</a>}</th>
+									{HOTEL_COLS.map(([, value]: any) => <td>{value(h)}</td>)}
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+				<p class="small">{HOTEL_PRICE_NOTE}. 공개된 자료에 없는 값은 '{ASK}'으로 적었습니다.</p>
+				<h2>숙소별 상세 설명</h2>
+				{hotels.map((h: any, i: number) => (
+					<section class="stay" id={`stay-${i + 1}`}>
+						<h3>{h.name}</h3>
+						<p class="small">{h.address}</p>
+						{h.photo && <figure><img src={h.photo.url} alt={h.photo.alt || h.name} loading="lazy" decoding="async" /><figcaption class="small">사진 출처: {h.photo.source} · {h.photo.license}</figcaption></figure>}
+						<p>{h.desc}</p>
+						{h.note && <p><strong>예약 전 확인</strong> {h.note}</p>}
+						{h.status === 'OFF' ? <p class="small">{HOTEL_OFF}</p> : <Fragment><a class="buy" href={h.link} rel={HOTEL_REL} target="_blank">{HOTEL_BUTTON}</a><p class="small">{HOTEL_PRICE_NOTE}</p></Fragment>}
+					</section>
+				))}
+				<h2>{city} 숙소 고르는 기준</h2>
+				<slot />
+				<section class="faq">
+					<h2>자주 묻는 질문</h2>
+					{faq.map((f: any) => <details><summary>{f.q}</summary><p>{f.a}</p></details>)}
+				</section>
+				<h2>출처</h2>
+				<p>숙소 정보는 {ymd(checkedAt)}에 아래 자료에서 확인한 값이며 바뀔 수 있습니다. 요금은 날짜와 객실에 따라 달라 적지 않았습니다. 이 사이트는 숙소를 직접 이용해 평가하지 않습니다.</p>
+				<ul>{sources.map((s: any) => <li><a href={s.url} rel="noopener" target="_blank">{s.name}</a></li>)}</ul>
+				{tours.length > 0 && <nav aria-label="투어 비교"><h2>{city} 투어 비교</h2><ul>{tours.map((t: any) => <li><a href={t.href}>{t.title}</a></li>)}</ul></nav>}
+			</article>
+		</main>
+		<Footer />
+	</body>
+</html>

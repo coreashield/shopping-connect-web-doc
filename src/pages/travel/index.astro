@@ -8,6 +8,10 @@ import { SITE_URL, getTravel, getTravelGuides } from '../../lib/site';
 import { effectiveTripStatus, travelCompareNoindex, TRAVEL_COMPARE_BASE } from '../../lib/travel-compare.mjs';
 import { TRAVEL_PRICE_ON, PRICE_CELL, scrubPriceText } from '../../lib/travel-price.mjs';   // TRV-02: 비교 글 카드의 금액 숨김
 import { AUTHOR_NODE, ORGANIZATION } from '../../consts';
+import { getTravelHotels } from '../../lib/site';
+import { HOTEL_BASE, HOTEL_PRICE_NOTE, hotelNoindex } from '../../lib/travel-hotel-post.mjs';
+// HTL-02: 호텔 비교 글(/travel/hotel/) 카드. 사진은 자르지 않는 것이 조건이라 카드에는 글자만 쓴다. 글이 없으면 이 페이지 출력은 전과 같다
+const hotelCards = (await getTravelHotels()).filter((h) => !hotelNoindex(h.data.hotels));
 
 const trips = await getTravel();
 // 서브도메인 빌드에는 여행 섹션이 없다.
@@ -97,7 +101,18 @@ const ld = [
 			<h1>{title}</h1>
 			<p class="disclosure">이 페이지의 링크는 네이버 여행 커넥트 제휴 링크이며, 예약이 발생하면 일정 수수료를 받습니다.</p>
 			<p class="summary">{summary}</p>
-			{guideCards.length > 0 && (
+			{hotelCards.length > 0 && (
+				<section class="tg" aria-label="숙소 비교">
+					<h2>숙소 비교</h2>
+					<div class="tg-list">
+						{hotelCards.map((h) => (
+							<a class="tg-card" href={`${HOTEL_BASE}${h.id}/`}>
+								<div class="tg-body"><div class="tg-title">{h.data.title}</div><div class="tg-meta">숙소 {h.data.hotels.length}곳 · {HOTEL_PRICE_NOTE}</div></div>
+							</a>
+						))}
+					</div>
+				</section>
+			)}{guideCards.length > 0 && (
 				<section class="tg" aria-label="여행 비교 가이드">
 					<h2>여행 비교 가이드</h2>
 					<div class="tg-list">
