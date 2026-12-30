@@ -30,7 +30,7 @@ test('자료: 도시·이름·링크·붙일 글만 있고 평점·요금·사�
 
 test('이미 공개된 투어 글 14편에 1~2곳씩 붙고, 도시가 글과 맞는다', () => {
 	const want = {
-		'fukuoka-yufuin-beppu-bus-tour': ['후쿠오카'], 'busan-fukuoka-ferry': ['후쿠오카'], 'osaka-kyoto-tour': ['오사카', '교토'], 'busan-ferry-tsushima-osaka': ['대마도', '오사카'], 'tokyo-fuji-hakone-tour': ['도쿄'],
+		'fukuoka-yufuin-beppu-bus-tour': ['후쿠오카'], 'busan-fukuoka-ferry': ['후쿠오카'], 'osaka-kyoto-tour': ['오사카', '교토'], 'busan-ferry-tsushima-osaka': ['대마도'], 'tokyo-fuji-hakone-tour': ['도쿄'],
 		'sapporo-biei-furano-tour': ['삿포로'], 'nhatrang-city-tour': ['나트랑'], 'nhatrang-island-hopping': ['나트랑'], 'bohol-island-hopping': ['보홀'], 'kotakinabalu-tour': ['코타키나발루'], 'tsushima-tour': ['대마도'],
 		'bali-tour': ['발리'], 'danang-banahills-hoian-tour': ['다낭'], 'phuquoc-island-tour': ['푸꾸옥'],
 	};
@@ -48,6 +48,7 @@ test('고르기: 모르는 글·빈 자료는 0곳, 많아야 2곳, 발급 주�
 	assert.deepEqual(hotelsFor(LINKS, 'france-paris-tour'), []);
 	for (const none of [[], null, undefined]) assert.deepEqual(hotelsFor(none, 'a'), []);
 	assert.equal(hotelsFor([ok, ok, ok], 'a').length, 2);
+	assert.deepEqual(hotelsFor(LINKS, 'bali-tour'), LINKS.filter((h) => h.slugs.includes('bali-tour')), '고른 숙소의 값은 자료 그대로');
 	for (const url of ['https://naver.me/Ab12?x=1', 'http://naver.me/Ab12', 'https://naver.me.evil.com/a', '/go/1?u=https://naver.me/Ab12', 'https://hotels.naver.com/a', '', undefined]) assert.deepEqual(hotelsFor([{ ...ok, url }], 'a'), [], String(url));
 	assert.equal(hotelTitle([{ city: '오사카' }, { city: '교토' }]), '오사카·교토 숙소 실시간 요금 비교');
 	assert.equal(hotelTitle([{ city: '도쿄' }, { city: '도쿄' }]), '도쿄 숙소 실시간 요금 비교');
@@ -64,7 +65,9 @@ test('문구: 필수 고지는 글자 그대로, 금지 문구·숫자 없음, �
 test('상자: 링크는 원문 그대로 새 창, 숨은 호출·스크립트·사진·<style> 없음, 컴파일 오류 0', async () => {
 	assert.match(BOX, /<a href=\{h\.url\} rel="nofollow sponsored noopener noreferrer" target="_blank"/);
 	assert.equal(BOX.split('<a ').length, 2, '링크는 버튼 하나뿐');
-	assert.doesNotMatch(BOX.slice(BOX.indexOf('---', 3)), /<script|<style|<img|<iframe|fetch\(|sendBeacon|\/go\/|onclick|data-go/);
+	assert.doesNotMatch(BOX.slice(BOX.indexOf('---', 3)), /<script|<style|<img|<iframe|fetch\(|sendBeacon|\/go\/|onclick|ping=|data-go/);
+	// 고지·상자가 조용히 사라지거나 다른 글에 붙지 않도록 부품 원문을 붙잡아 둔다
+	for (const s of ['const hotels: any[] = hotelsFor(links as any[], slug);', '{hotels.length > 0 && (part === \'notice\' ? ` ${HOTEL_NOTICE}` : <section class="travel-hotels"', '>{hotelTitle(hotels)}</h2>', '{HOTEL_PRICE_NOTE}하세요.</p>', '>{HOTEL_BUTTON}</a>']) assert.equal(BOX.split(s).length, 2, s);
 	const r = await transform(BOX, { filename: 'TravelHotels.astro' });
 	assert.deepEqual(r.diagnostics.filter((d) => d.severity === 1), []); assert.deepEqual(r.css, []);
 });
@@ -75,6 +78,7 @@ test('연결: 여행 글에서만, 고지는 제목 위 고지 문단 안, 상�
 	const at = (s) => { const i = GUIDE.indexOf(s); assert.ok(i > 0, s); return i; };
 	assert.ok(at('<p class="disclosure">{disclosure}{isTravel && <TravelHotels slug={slug} part="notice" />}</p>') < at('<h1>{title}</h1>'));
 	const box = at('{isTravel && <TravelHotels slug={slug} />}');
+	at('<Fragment set:html={bodyHtml} />}</div>{isTravel && <TravelHotels slug={slug} />}'); // 본문이 끝난 바로 뒤
 	assert.ok(at('<div class="body">') < box && box < at('<section class="faq">') && at('id="compare-table"') < box);
 	assert.doesNotMatch(GUIDE.slice(GUIDE.indexOf('const ld = ['), GUIDE.indexOf('];\nconst disclosure')), /[Hh]otel/, '구조화 자료에는 넣지 않는다');
 });

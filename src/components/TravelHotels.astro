@@ -12,8 +12,9 @@ const hotels: any[] = hotelsFor(links as any[], slug);
 	<div style="display:flex;flex-wrap:wrap;gap:.7rem">
 		{hotels.map((h) => (
 			<div style="flex:1 1 230px;display:flex;flex-direction:column;gap:.55em;padding:.8em;border:1px solid rgb(var(--gray-light));border-radius:8px;background:#fff">
+				<div style="font-size:.85em;line-height:1;color:rgb(var(--gray))">{h.city}</div>
 				<div style="font-weight:600;line-height:1.35">{h.name}</div>
-				<a href={h.url} rel="nofollow sponsored noopener noreferrer" target="_blank" style="margin-top:auto;display:block;text-align:center;padding:.65em .5em;border-radius:6px;background:#1f5fbf;color:#fff;font-weight:600;text-decoration:none">{HOTEL_BUTTON}</a>
+				<a href={h.url} rel="nofollow sponsored noopener noreferrer" target="_blank" style="margin-top:auto;display:block;text-align:center;padding:.65em .5em;border-radius:6px;background:#1f5fbf;color:#fff;font-weight:600;text-decoration:none" aria-label={`${h.name} ${HOTEL_BUTTON}`}>{HOTEL_BUTTON}</a>
 			</div>
 		))}
 	</div>
