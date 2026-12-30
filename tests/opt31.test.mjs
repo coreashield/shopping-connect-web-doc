@@ -18,7 +18,7 @@ test('OPT-31 /travel/: 비교 가이드 카드가 표 위에, 색인 대상만, 
 	assert.equal(r.diagnostics.filter((d) => d.severity === 1).length, 0);
 });
 
-test('OPT-31 1호 글은 카드 대상(판매 중 3개 이상) → /travel/compare/fukuoka-yufuin-beppu-bus-tour/ 링크가 나온다', () => {
+test('OPT-31 1호 글은 카드 대상(판매 중 상품 있음) → /travel/compare/fukuoka-yufuin-beppu-bus-tour/ 링크가 나온다', () => {
 	const g = read('src/content/travel-guides/fukuoka-yufuin-beppu-bus-tour.md');
 	const products = JSON.parse(g.match(/^products: (.*)$/m)[1]);
 	assert.equal(travelCompareNoindex(products), false);

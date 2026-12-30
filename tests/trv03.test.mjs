@@ -118,21 +118,27 @@ test('매일 자료: 가이드는 전부, 여행 글은 꺼진 상품만 가격 
 	} finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
 });
 
-test('noindex 주소: 끝난 옛 글 3편 + 판매 중 3개 미만 비교 글. 사이트맵 두 곳·목록·llms.txt 에서도 빠진다', () => {
-	assert.deepEqual([...ENDED_TRIPS].sort(), ['china-chenzhou-5d', 'khaolak-phuket-honeymoon-6n8d', 'mongolia-ulaanbaatar-4n5d']);
+test('noindex 주소: 끝난 옛 글 2편 + 살 수 있는 상품이 없는 비교 글. 사이트맵 두 곳·목록·llms.txt 에서도 빠진다', (t) => {
+	assert.deepEqual([...ENDED_TRIPS].sort(), ['khaolak-phuket-honeymoon-6n8d', 'mongolia-ulaanbaatar-4n5d']);
 	for (const id of ENDED_TRIPS) assert.match(read(`src/content/travel/${id}.md`), /^status: "sold_out"/m, id);
 	const now = travelNoindexPaths(ROOT);
 	for (const id of ENDED_TRIPS) assert.ok(now.has(`/travel/${id}/`));
-	for (const x of ['/travel/', '/travel/scotland-st-andrews-golf-8n10d/']) assert.ok(!now.has(x));
+	// 판매가 끝났어도 네이버 노출이 남은 글(천저우·시칠리아·스페인)은 색인에 둔다
+	for (const x of ['/travel/', ...fs.readdirSync(path.join(ROOT, 'src/content/travel')).map((f) => f.slice(0, -3)).filter((id) => !ENDED_TRIPS.has(id)).map((id) => `/travel/${id}/`)]) assert.ok(!now.has(x), x);
+	assert.ok(fs.existsSync(path.join(ROOT, 'src/content/travel/china-chenzhou-5d.md')));
 	const tmp = fs.mkdtempSync(path.join(ROOT, '.trv03-'));
 	try {
 		fs.mkdirSync(path.join(tmp, 'src/content/travel-guides'), { recursive: true }); fs.mkdirSync(path.join(tmp, 'src/data'), { recursive: true });
 		fs.writeFileSync(path.join(tmp, 'src/data/guide_prices.json'), JSON.stringify(off('1', '2')));
+		const warned = t.mock.method(console, 'warn', () => {});
 		const md = (ids) => `---\r\ntitle: "x"\r\nproducts: ${JSON.stringify(ids.map((productId) => ({ productId, status: 'ON' })))}\r\n---\r\n본문`;
+		fs.writeFileSync(path.join(tmp, 'src/content/travel-guides/none.md'), md(['1', '2']));
 		fs.writeFileSync(path.join(tmp, 'src/content/travel-guides/few.md'), md(['1', '2', '3', '4']));
 		fs.writeFileSync(path.join(tmp, 'src/content/travel-guides/enough.md'), md(['1', '3', '4', '5']));
 		fs.writeFileSync(path.join(tmp, 'src/content/travel-guides/odd.md'), '---\nproducts:\n  - productId: "1"\n---\n');   // 다른 꼴이어도 빌드를 막지 않는다
-		assert.deepEqual([...travelNoindexPaths(tmp)].filter((x) => x.includes('/compare/')), ['/travel/compare/few/']);
+		assert.deepEqual([...travelNoindexPaths(tmp)].filter((x) => x.includes('/compare/')), ['/travel/compare/none/']);
+		// 1~2개 남은 글은 색인에 두고, 이름만 빌드 로그에 남긴다
+		assert.deepEqual(warned.mock.calls.map((c) => c.arguments[0]), ['⚠ [travel] 판매 중 상품이 3개 미만인 비교 글: few 2개, none 0개 → 상품 보강 필요']);
 	} finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 	assert.match(read('astro.config.mjs'), /&& !TRAVEL_NOINDEX\.has\(new URL\(page\)\.pathname\)/);
 	assert.match(read('astro.config.mjs'), /const TRAVEL_NOINDEX = travelNoindexPaths\(path\.dirname\(fileURLToPath\(import\.meta\.url\)\)\);/);
@@ -153,11 +159,15 @@ test('화면 연결: 목록·noindex 는 오늘 판매 상태로 세고, 본문 
 	}
 });
 
-test('/travel/ 제목: 비교 가이드가 앞, 국내 글이 들어오면 저절로 국내·해외', () => {
+test('/travel/ 제목: 실제 클릭이 온 "해외 패키지여행"을 제목과 설명에 남기고, 국내 글이 들어오면 저절로 국내외', () => {
 	const s = read('src/pages/travel/index.astro');
 	assert.match(s, /const scope = guideCards\.some\(\(c\) => c\.domestic\) \? '국내·해외' : '해외';/);
 	assert.match(s, /domestic: \/국내\/\.test\(g\.data\.category \?\? ''\)/);
-	assert.match(s, /const title = `\$\{scope\} 여행 상품 비교 가이드`;/);
+	const made = (name, v) => new Function(...Object.keys(v), `return ${s.match(new RegExp(`const ${name} = (\`.*\`);`))[1]}`)(...Object.values(v));
+	const v = { trips: Array(4), openTrips: 1, guideCards: Array(14), scope: '해외' };
+	assert.equal(made('title', v), '해외 패키지여행·투어 상품 비교 가이드');
+	assert.equal(made('title', { ...v, scope: '국내·해외' }), '해외 패키지여행·국내외 투어 상품 비교 가이드');
+	assert.match(made('description', v), /^해외 패키지여행 4개\(출발일이 남은 상품 1개\)와 해외 투어·배편 비교 가이드 14편을 모았다\./);
 	assert.doesNotMatch(s, /몽골 4박5일|선 가격·출발일 비교/);   // 사라진 상품을 말하던 옛 요약
 });
 
