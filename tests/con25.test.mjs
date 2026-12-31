@@ -136,11 +136,11 @@ const OFF_NEW = `p.discontinued ? <span class="soldout">{isTravel ? '판매 종�
 const RATE_OLD = '<p>평점은 판매처 평점이며, 소수점 없이 표시된 값(5.0·4.0 등)은 기본값일 수 있어 표시하지 않습니다. 이 사이트는';
 const RATE_NEW = `<p>{isTravel ? '평점은 판매처 평점입니다. 비교표와 추천 카드의 평점 칸에는 소수점 없이 표시된 값(5.0·4.0 등)을 기본값일 수 있어 적지 않았고, 결론·추천 이유·본문에 적힌 평점은 판매처 표시를 그대로 옮긴 값입니다.' : '평점은 판매처 평점이며, 소수점 없이 표시된 값(5.0·4.0 등)은 기본값일 수 있어 표시하지 않습니다.'} 이 사이트는`;
 
-test('GuidePost: 바뀐 3줄을 되돌리면 main 과 같고, 바뀐 곳은 모두 </head> 뒤다(head·구조화 자료·스타일 0)', async () => {
+test('GuidePost: 바뀐 곳은 3줄뿐이고 모두 </head> 뒤다(head·구조화 자료·스타일 0) — 되돌린 파일이 예전과 같은지는 tests/conv06 의 고정값이 검사', async () => {
 	assert.equal(G.split(OFF_NEW).length - 1, 2, '표·카드');
 	assert.equal(G.split(RATE_NEW).length - 1, 1);
 	const back = G.split(OFF_NEW).join(OFF_OLD).replace(RATE_NEW, RATE_OLD);
-	assert.equal(sha(back), 'fd5c311ecbf271433d29a30d52c030cc5bda7d1a06df0f071ae8946c32966373');   // origin/main ec98556f3 의 GuidePost.astro (CRLF→LF)
+	assert.ok(!back.includes('제휴에서 빠진') && back.split(RATE_OLD).length === 2 && back.split(OFF_OLD).length === 3);
 	assert.equal(G.slice(0, G.indexOf('</head>')), back.slice(0, back.indexOf('</head>')));
 	const [a, b] = await Promise.all([back, G].map((s) => transform(s, { filename: 'GuidePost.astro' })));
 	assert.deepEqual(b.diagnostics.filter((d) => d.severity === 1), []);

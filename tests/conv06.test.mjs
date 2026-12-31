@@ -14,14 +14,15 @@ import { fileURLToPath } from 'node:url';
 import { transform } from '@astrojs/compiler';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
+// 12/31 CON-25 가 </head> 뒤에서 바꾼 글자 [지금, 전]: 판매 종료 2곳·평점 안내 1줄. 이것만 되돌려 읽으면 전과 같아야 한다(그래서 아래 고정값은 그대로다). 바뀐 글자는 tests/con25.test.mjs 가 검사.
+const CON25 = [["{isTravel ? '판매 종료' : '판매가 끝났거나 제휴에서 빠진 상품'}</span>", '판매 종료</span>'], [/<p>\{isTravel \? '[^']*' : '(평점은 판매처 평점이며, [^']*)'\} 이 사이트는/g, '<p>$1 이 사이트는']];
+const read = (p) => CON25.reduce((s, [now, old]) => s.replaceAll(now, old), fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n'));
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const SRC = read('src/layouts/GuidePost.astro');
 const OLD = '.guide { max-width: 860px; margin: 0 auto; }';
 const NEW = '.guide { max-width: min(860px, calc(100% - 2em)); margin: 0 auto; }';
 // 고정값: CONV-06 직전 main(d1cf90490, CONV-01 병합 뒤)의 GuidePost.astro (CRLF→LF)
-//   12/31 CON-25: </head> 뒤 본문의 판매 종료 글자 2곳·평점 안내 1줄이 바뀌어 값을 갱신(옛 값 ab0d26b2…ecdcb). 그 3줄만 다르다는 것은 tests/con25.test.mjs 가 검사.
-const BASE_FILE = '45aada21fa6c8621d7c0eafccdbe87dafe8c52daa88553c60057d4dfeabf9425';
+const BASE_FILE = 'ab0d26b2831a062e376595a619e6467e639c8f5db41d7e5cd259e702320ecdcb';
 
 test('되돌림 검사: 바꾼 한 줄만 되돌리면 GuidePost.astro 가 main 과 같다', () => {
 	assert.equal(SRC.split(NEW).length - 1, 1, '새 줄 1번');
