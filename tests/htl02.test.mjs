@@ -184,6 +184,7 @@ test('글 검사: 바른 글은 통과하고, 빠지거나 틀린 칸·모르는
 	for (const k of ['name', 'address', 'location', 'checkin', 'checkout', 'spa', 'parking', 'breakfast', 'accessibility', 'desc', 'note']) assert.match(bad(hotels({ [k]: '1박 12만 원인 곳' })), /숫자 요금 "1박 12만"/, k);
 	for (const more of [hotels({ photo: { ...photo, alt: '평점 9.1' } }), hotels({ photo: { ...photo, source: '평점 9.1' } }), { faq: [{ q: '평점은?', a: '높다' }] }, { faq: [{ q: '어때요?', a: '평점 9.1' }] }, { sources: [{ name: '평점 9.1', url: 'https://a.kr/' }] }]) assert.match(bad(more), /평점/);
 	assert.match(bad({ city: '더 싼' }), /가격 단정 "더 싼 숙소"/, '화면이 이어 붙이는 문장도 본다');
+	for (const note of ['선착순으로 주차합니다.', '선착순 무료 주차이며 만차 시 공영주차장을 이용합니다.']) { assert.match(bad(hotels({ note })), /재촉 "예약 전 확인 선착순"/, note); assert.match(H.hotelPageProblems(await page(hotels({ note }))).join(), /재촉/, '배포 직전 검사와 같은 판정'); }
 	for (const s of ['https://a.kr', 'www.a.kr', '<b>x</b>', '**굵게**', '[x](/a/)', 'a&nbsp;b']) assert.match(bad({ verdict: s }), /머리말에 바깥 주소·태그·꾸밈 기호/, s);
 	const body = async (s) => bad({}, (await renderMarkdown(s)).html);
 	assert.match(await body('가장 싼 곳을 고른다'), /가격 단정/); assert.match(await body('특**가** 호텔'), /가격 단정 "특가"/); assert.match(await body('| 숙소 | 1박 요금(원) |\n|---|---|\n| 가 | 180,566 |'), /숫자 요금 "180,566"/);

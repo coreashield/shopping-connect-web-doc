@@ -27,6 +27,7 @@ export const HOTEL_COLS = [
 	['온천·전망', (h) => cell(h.spa)], ['주차', (h) => cell(h.parking)], ['조식', (h) => cell(h.breakfast)], ['무장애 편의', (h) => cell(h.accessibility)],
 ];
 /** 화면이 글 자료를 이어 붙여 만드는 문장. 화면과 글 검사가 같은 것을 쓴다 */
+export const HOTEL_NOTE = '예약 전 확인'; // 화면이 주의 문구 앞에 붙이는 말. 글 검사도 붙인 채로 읽는다
 export const hotelLines = (d) => ({ meta: `${d.query} 비교 · 숙소 ${d.hotels.length}곳 · `, table: `${d.query} ${d.hotels.length}곳 한눈 비교표`, pick: `${d.city} 숙소 고르는 기준`, tours: `${d.city} 투어 비교` });
 
 // ── 글자 다듬기 ── 글 검사와 완성된 페이지 검사가 똑같이 쓴다. 다르게 다듬으면 글 검사를 통과한 글이 배포 직전에 걸려 그날 배포가 모두 멈춘다
@@ -91,7 +92,7 @@ export function hotelPostProblems(d, html = '') {
 		if (h.photo != null) { known(h.photo, '사진'); need(PHOTO_RE.test(h.photo.url ?? '') && has(h.photo.alt) && has(h.photo.source) && /^공공누리 제[13]유형/.test(h.photo.license ?? ''), `${n}: 사진 주소·설명·출처·유형 이상`); }
 	});
 	for (const k of ['id', 'link', 'name']) need(new Set(hotels.map((h) => h[k])).size === hotels.length, `숙소 ${k} 중복`);
-	for (const s of [...words(d), ...Object.values(hotelLines({ ...d, hotels })), ...hotels.flatMap((h) => HOTEL_COLS.map(([, value]) => value(h)))]) {
+	for (const s of [...words(d), ...Object.values(hotelLines({ ...d, hotels })), ...hotels.flatMap((h) => HOTEL_COLS.map(([, value]) => value(h))), ...hotels.filter((h) => has(h.note)).map((h) => `${HOTEL_NOTE} ${h.note}`)]) {
 		out.push(...textProblems(s));
 		const m = s.match(/https?:|www\.|<[a-z!/]|\*\*|\]\(|&#?\w+;/i); // 머리말 글자는 적힌 그대로 화면에 나간다
 		need(!m, `머리말에 바깥 주소·태그·꾸밈 기호 "${s.slice(m?.index ?? 0, (m?.index ?? 0) + 30)}"`);
@@ -118,6 +119,6 @@ export function hotelPageProblems(html) {
 		const href = flat(a.match(/\shref="([^"]*)"/)?.[1]);
 		if (isBuyLink(href) && !(HOTEL_LINK_RE.test(href) && a.includes(` rel="${HOTEL_REL}"`) && a.includes(' target="_blank"'))) out.push(`링크 이상 ${href}`);
 	}
-	if (/"(?:price|priceRange|offers|aggregateRating|ratingValue|reviewCount|starRating)"/.test(String(html))) out.push('구조화 자료에 가격·평점');
+	if (/"(?:price|priceRange|offers|aggregateRating|ratingValue|reviewCount|starRating)"/.test((String(html).match(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g) ?? []).join(''))) out.push('구조화 자료에 가격·평점');
 	return out;
 }

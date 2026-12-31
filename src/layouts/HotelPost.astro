@@ -8,7 +8,7 @@ import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 import { SITE_URL } from '../lib/site';
 import { AUTHOR_NODE, ORGANIZATION } from '../consts';
-import { ASK, HOTEL_BASE, HOTEL_BUTTON, HOTEL_COLS, HOTEL_NOTICE, HOTEL_OFF, HOTEL_PRICE_NOTE, HOTEL_REL, hotelLines, hotelNoindex } from '../lib/travel-hotel-post.mjs';
+import { ASK, HOTEL_BASE, HOTEL_BUTTON, HOTEL_COLS, HOTEL_NOTE, HOTEL_NOTICE, HOTEL_OFF, HOTEL_PRICE_NOTE, HOTEL_REL, hotelLines, hotelNoindex } from '../lib/travel-hotel-post.mjs';
 
 const { title, description, pubDate, updatedDate, city, query, verdict, hotels, faq, sources, checkedAt, slug, tours = [] } = Astro.props as any;
 const url = `${SITE_URL}${HOTEL_BASE}${slug}/`;
@@ -84,7 +84,7 @@ const ld = [
 						<p class="small">{h.address}</p>
 						{h.photo && <figure><img src={h.photo.url} alt={h.photo.alt || h.name} loading="lazy" decoding="async" /><figcaption class="small">사진 출처: {h.photo.source} · {h.photo.license}</figcaption></figure>}
 						<p>{h.desc}</p>
-						{h.note && <p><strong>예약 전 확인</strong> {h.note}</p>}
+						{h.note && <p><strong>{HOTEL_NOTE}</strong> {h.note}</p>}
 						{h.status === 'OFF' ? <p class="small">{HOTEL_OFF}</p> : <Fragment><a class="buy" href={h.link} rel={HOTEL_REL} target="_blank">{HOTEL_BUTTON}</a><p class="small">{HOTEL_PRICE_NOTE}</p></Fragment>}
 					</section>
 				))}
