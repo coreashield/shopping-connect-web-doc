@@ -13,6 +13,16 @@
 //   3) 해외 체류 한국인을 위해 해외 접속은 바로 막지 않고 "버튼을 눌러 이동" 중간 페이지를 준다
 //      (링크를 href 로 두지 않아 단순 수집 봇은 따라가지 못한다).
 //
+// 2026-12-31 OPS-42 (대표 14:14 직접 승인, PM 지시서 TASK-085): 출처 없는 직통 /go/ 는 제휴링크로 바로 보내지 않는다.
+//   왜: 12/31 11시대 클릭 73건이 전부 Referer 없음·경로 없음인 직통 호출(한국 가정용 IP·가짜 기기 UA)이라 위 2)의 지문에
+//      걸리지 않고 naver.me 로 302 됐다. 지난 7일의 Referer 없는 37건도 전부 같은 꼴.
+//   무엇: Referer 도, 비콘 경로(p)도, 유입처(s)도 없으면 사유 'no_ref' — channel='web_doc_blocked:no_ref' 로 적고
+//      GET 은 해외용과 같은 "판매 페이지 열기" 버튼 화면(200)을 준다. 사람이면 버튼 한 번으로 간다(목적지 주소는 그대로).
+//      우리 페이지의 구매 버튼은 비콘에 p 를 항상 붙이고, JS 가 꺼져 있어도 같은 사이트 이동이라 Referer 가 붙는다.
+//   순서: bad_dest → 기존 blockReason(no_ua·bot_ua·dc_ip·dc_asn·geo) → no_ref. 앞의 판정은 그대로다.
+//   이 사유는 라이브 repo tools/webdoc_real_clicks.js 에는 없는, 여기만의 추가 판정이다.
+//   되돌리기: 이 커밋 revert.
+//
 // Cloudflare Pages Function. 필요 env(Pages 프로젝트 설정 → 환경변수):
 //   SUPABASE_URL, SUPABASE_SERVICE_KEY
 //   (env 없으면 로깅만 조용히 스킵하고 리다이렉트는 정상 — 무중단)
@@ -68,7 +78,8 @@ function isAllowedDest(raw) {
 const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // 해외 접속용 중간 페이지 — 목적지는 data 속성에만 두고 버튼 클릭(JS)으로만 이동
-function interstitial(dest, home) {
+//   12/31 OPS-42: 출처 없는 직통 호출(no_ref)도 같은 화면. 그때는 "해외에서 접속" 문장만 뺀다(한국 방문자에게 틀린 말).
+function interstitial(dest, home, reason = 'geo') {
   const d = escapeHtml(dest);
   const body = `<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
@@ -77,7 +88,7 @@ function interstitial(dest, home) {
 button{font-size:17px;padding:14px 28px;border:0;border-radius:8px;background:#03c75a;color:#fff;cursor:pointer}
 p{color:#666;font-size:14px;line-height:1.6}a{color:#666}</style></head><body>
 <h1 style="font-size:20px">네이버 판매 페이지로 이동합니다</h1>
-<p>해외에서 접속하셨습니다. 아래 버튼을 누르면 판매 페이지가 열립니다.</p>
+<p>${reason === 'geo' ? '해외에서 접속하셨습니다. ' : ''}아래 버튼을 누르면 판매 페이지가 열립니다.</p>
 <button id="go" data-dest="${d}">판매 페이지 열기</button>
 <p><a href="${escapeHtml(home)}">쇼핑로그로 돌아가기</a></p>
 <script>document.getElementById('go').onclick=function(){location.href=this.dataset.dest};</script>
@@ -100,14 +111,18 @@ function logClick(context) {
   const ip = request.headers.get('cf-connecting-ip') || null;
   const country = request.headers.get('cf-ipcountry') || null;
   const asn = request.cf && request.cf.asn ? Number(request.cf.asn) : null;
-  const reason = !validDest ? 'bad_dest' : blockReason({ ua, ip, asn, country });
+  const referer = request.headers.get('referer') || null;
+  // 비콘은 보낸 페이지 경로를 p= 로 같이 준다(리퍼러 정책과 무관하게 정확히). 없으면 리퍼러 경로.
+  const p = url.searchParams.get('p');
+  // 11/24 STR-02 의 s·qk·rh 정리 함수(아래 기록에서도 쓴다).
+  const tag = (k, n) => (url.searchParams.get(k) || '').toLowerCase().replace(/[^a-z0-9_.,-]/g, '').slice(0, n);
+  const s = tag('s', 20);
+  // 12/31 OPS-42: 목적지·기존 판정이 모두 통과인데 Referer·p·s 가 하나도 없으면 직통 호출 → no_ref
+  const reason = !validDest ? 'bad_dest' : (blockReason({ ua, ip, asn, country }) || (!referer && !p && !s ? 'no_ref' : null));
 
   // 클릭 로깅 (논블로킹 — 리다이렉트 지연 없음)
   if (env && env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY) {
-    const referer = request.headers.get('referer') || null;
     let slug = null;
-    // 비콘은 보낸 페이지 경로를 p= 로 같이 준다(리퍼러 정책과 무관하게 정확히). 없으면 리퍼러 경로.
-    const p = url.searchParams.get('p');
     if (p && p.startsWith('/') && p.length <= 300) slug = p;
     else { try { if (referer) slug = new URL(referer).pathname; } catch (e) { /* ignore */ } }
     // 10/5: 어느 버튼이었는지(card/sticky/table/pick/body…) — 우리 링크에만 붙인 pos 를 slug 뒤에 '#pos' 로.
@@ -117,8 +132,7 @@ function logClick(context) {
     // 11/24 STR-02: 비콘이 준 세션 첫 유입처(s)·착지 쿼리 키 이름(qk)·유입 호스트(rh, s=other 일 때만)를 referer 끝 '#s=…' 로.
     //   스키마 불변. 브라우저 Referer 에는 # 조각이 없어서 겹치지 않고, 옛 파서(utm_source=chatgpt 검사)는 그대로 동작.
     //   IP 새 칼럼 없음(기존 행에 값만). 해석은 라이브 repo tools/webdoc_real_clicks.js parseSrc.
-    const tag = (k, n) => (url.searchParams.get(k) || '').toLowerCase().replace(/[^a-z0-9_.,-]/g, '').slice(0, n);
-    const s = tag('s', 20), qk = tag('qk', 60), rh = s === 'other' ? tag('rh', 60) : '';
+    const qk = tag('qk', 60), rh = s === 'other' ? tag('rh', 60) : '';
     const src = s ? `#s=${s}${qk ? `&qk=${qk}` : ''}${rh ? `&rh=${rh}` : ''}` : '';
     const row = {
       product_id: params.id || null,
@@ -147,7 +161,8 @@ function logClick(context) {
 export async function onRequestGet(context) {
   const home = new URL('/', new URL(context.request.url).origin).toString();
   const { reason, dest } = logClick(context);
-  if (reason === 'geo') return interstitial(dest, home);   // 해외 체류 한국인은 버튼으로 이동 가능
+  // 해외 체류 한국인·출처 없는 직통 호출(OPS-42)은 버튼으로 이동 가능 — 제휴링크로 302 하지 않는다
+  if (reason === 'geo' || reason === 'no_ref') return interstitial(dest, home, reason);
   if (reason) return Response.redirect(home, 302);          // 봇·데이터센터·잘못된 목적지 → 제휴링크로 보내지 않음
   return Response.redirect(dest, 302);
 }

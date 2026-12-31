@@ -13,7 +13,8 @@ const env = { SUPABASE_URL: 'http://db', SUPABASE_SERVICE_KEY: 'sk' };
 const PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) Mobile Safari/604.1';
 
 // replies: DB 조회 응답 차례대로. 'fail' 은 503, 배열은 행. 마지막 값은 계속 쓴다.
-async function call(handler, { path, id, replies, ua = PHONE, country = 'KR', method = 'GET' }) {
+//   referer: 기본은 실제 브라우저처럼 그 상품 페이지. null 이면 헤더 없음(OPS-42 직통 호출).
+async function call(handler, { path, id, replies, ua = PHONE, country = 'KR', method = 'GET', referer = `${ORIGIN}/p/${id}/` }) {
   const seen = { db: 0, queries: [], clicks: [] }, waits = [], store = new Map();
   const real = { fetch: globalThis.fetch, caches: globalThis.caches };
   globalThis.fetch = async (url, o = {}) => {
@@ -24,7 +25,7 @@ async function call(handler, { path, id, replies, ua = PHONE, country = 'KR', me
   };
   globalThis.caches = { default: { match: async (q) => store.get(q.url)?.clone(), put: async (q, r) => { store.set(q.url, r); } } };
   try {
-    const request = new Request(ORIGIN + path, { method, headers: { 'user-agent': ua, 'cf-ipcountry': country, referer: `${ORIGIN}/p/${id}/` } });
+    const request = new Request(ORIGIN + path, { method, headers: { 'user-agent': ua, 'cf-ipcountry': country, ...(referer ? { referer } : {}) } });
     const res = await handler({ request, params: { id }, env, waitUntil: (p) => waits.push(p) });
     await Promise.all(waits);
     return { res, seen, to: res.headers.get('location'), channel: seen.clicks[0]?.channel };
@@ -79,6 +80,37 @@ test('/go/ 봇·해외 판정은 그대로', async () => {
   const geo = await goTo([row({ moved: POST })], { country: 'US' });
   assert.deepEqual([geo.res.status, geo.channel], [200, 'review_blocked:geo']);
   assert.match(await geo.res.text(), /data-dest="https:\/\/naver\.me\/abc123"/);
+});
+
+// 12/31 OPS-42: Referer·s 가 모두 없는 직통 호출은 제휴링크로 302 하지 않고 버튼 화면
+test('/go/ 출처 없는 직통 호출 → 버튼 화면·no_ref', async () => {
+  const r = await call(go, { path: '/go/123/', id: '123', replies: [row({ published: true })], referer: null });
+  assert.deepEqual([r.res.status, r.to, r.channel], [200, null, 'review_blocked:no_ref']);
+  assert.equal(r.seen.clicks[0].referer, null);
+  const html = await r.res.text();
+  assert.match(html, /data-dest="https:\/\/naver\.me\/abc123"/);   // 목적지 주소 그대로
+  assert.doesNotMatch(html, /href="https:\/\/naver\.me|해외에서/);  // 링크로 두지 않는다, 해외 문장 없음
+  assert.match(r.res.headers.get('x-robots-tag'), /noindex/);
+});
+
+test('/go/ Referer 가 없어도 s 가 있으면 정상 이동', async () => {
+  const r = await call(go, { path: '/go/123/?s=chatgpt', id: '123', replies: [row({ published: true })], referer: null });
+  assert.deepEqual([r.res.status, r.to, r.channel, r.seen.clicks[0].referer], [302, LINK, 'review', '#s=chatgpt']);
+});
+
+test('/go/ s 가 없어도 Referer 가 있으면 정상 이동', async () => {
+  const r = await call(go, { path: '/go/123/', id: '123', replies: [row({ published: true })], referer: `${ORIGIN}/p/123/` });
+  assert.deepEqual([r.res.status, r.to, r.channel, r.seen.clicks[0].slug], [302, LINK, 'review', 'review:/p/123/']);
+});
+
+test('/go/ 출처가 없어도 앞선 판정(목적지·봇·해외)이 먼저', async () => {
+  const want = [[[[]], {}, 302, 'review_blocked:bad_dest'], [[row({ ended: '2026-12-16' })], {}, 302, 'review_blocked:ended'],
+    [[row({ published: true })], { ua: 'curl/8.7.1' }, 302, 'review_blocked:bot_ua'], [[row({ published: true })], { country: 'US' }, 200, 'review_blocked:geo']];
+  for (const [replies, o, status, channel] of want) {
+    const r = await call(go, { path: '/go/1/', id: '1', replies, referer: null, ...o });
+    assert.deepEqual([r.res.status, r.channel], [status, channel]);
+    if (channel.endsWith(':geo')) assert.match(await r.res.text(), /해외에서 접속하셨습니다/);
+  }
 });
 
 test('utm 은 허용 키·허용 글자만 붙는다', () => {
