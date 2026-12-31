@@ -87,7 +87,7 @@ test('⑤ GuidePost.astro 컴파일 오류 0, 연결 확인, BlogPost 는 건드
 	assert.equal(r.diagnostics.filter((d) => d.severity === 1).length, 0);
 	assert.match(src, /applyGuidePrices\(\{ products: rawProducts, picks: rawPicks, priceCheckedAt: rawChecked \}, guidePrices as any\)/);
 	assert.match(src, /gp\.changed && <p class="price-note">※ 아래 비교표와 카드의 가격·판매 상태는 \{checkedLabel\} 기준 최신 정보입니다\.<\/p>/);
-	assert.equal((src.match(/p\.discontinued \? <span class="soldout">판매 종료<\/span>/g) || []).length, 2, '표·카드 두 곳');
+	assert.equal((src.match(/p\.discontinued \? <span class="soldout">\{isTravel \? '판매 종료' : '판매가 끝났거나 제휴에서 빠진 상품'\}<\/span>/g) || []).length, 2, '표·카드 두 곳');
 	// ItemList 는 표시 목록(products = BLOCKED 제외)을 쓴다
 	assert.match(src, /numberOfItems: products\.length, itemListElement: products\.map/);
 	assert.doesNotMatch(src, /'aggregateRating'|aggregateRating:/);

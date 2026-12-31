@@ -139,7 +139,7 @@ test('가짜 긴급성·최저가 단정 문구 없음, 판매 종료 표시·�
 	const code = (s) => s.split('\n').filter((l) => !/^\s*(\/\/|\/\*\*|\*|\{\/\*)/.test(l));
 	const added = [...code(read('src/lib/guide-conv.mjs')), ...code(SRC).filter((l) => /showPhoto|trustLine|topPick|stickyAction|shortName/.test(l))].join('\n');
 	for (const w of ['최저가', '마감', '임박', '한정', '오늘만', '서두르', '품절 임박']) assert.ok(!added.includes(w), w);
-	assert.equal((SRC.match(/p\.discontinued \? <span class="soldout">판매 종료<\/span>/g) || []).length, 2);
+	assert.equal((SRC.match(/p\.discontinued \? <span class="soldout">\{isTravel \? '판매 종료' : '판매가 끝났거나 제휴에서 빠진 상품'\}<\/span>/g) || []).length, 2);
 	assert.equal((SRC.match(/<a class="buy" href=\{buyHref\(p, 'pick'\)\}/g) || []).length, 1);
 	assert.equal((SRC.match(/<a class="tbuy" href=\{buyHref\(p, 'table'\)\}/g) || []).length, 1);
 });

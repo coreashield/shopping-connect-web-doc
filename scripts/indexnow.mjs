@@ -8,7 +8,8 @@
 //
 // 사용법:
 //   node scripts/indexnow.mjs <url> [<url> ...]     특정 URL만 제출
-//   node scripts/indexnow.mjs --travel              /travel/ 전체 제출
+//   node scripts/indexnow.mjs --travel              /travel/ 전체 제출 (로컬 dist 에 여행 주소가 없으면 운영 사이트맵에서 읽는다)
+//   node scripts/indexnow.mjs --travel --live       로컬 dist 를 보지 않고 운영 사이트맵에서 읽는다 (CON-25, scripts/lib/indexnow_travel.mjs)
 //   node scripts/indexnow.mjs --since 2026-09-10    sitemap 에서 lastmod 이후 것만 제출
 //   옵션: --host <도메인> (기본 shopping-log.com), --dry (전송 없이 목록만 출력)
 //
@@ -17,6 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { travelUrls } from './lib/indexnow_travel.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ENDPOINT = 'https://api.indexnow.org/indexnow';
@@ -83,7 +85,13 @@ const key = findKey();
 
 let urls;
 if (argv.includes('--travel')) {
-	urls = sitemapUrls(host).map((u) => u.url).filter((u) => /\/travel\//.test(u) || u.endsWith('/travel/'));
+	// CON-25: 글을 내는 PC 의 dist 는 옛 빌드라 여행 주소가 없다 → 없으면 운영 사이트맵. 읽기에 실패하면 제출하지 않고 종료 코드 1.
+	const t = await travelUrls({ host, live: argv.includes('--live'), readLocal: () => sitemapUrls(host) }).catch((e) => {
+		console.error(e.message);
+		process.exit(1);
+	});
+	console.log(t.source === 'live' ? `여행 주소: 운영 사이트맵 (${t.reason})` : '여행 주소: 로컬 dist 사이트맵');
+	urls = t.urls;
 } else if (flag('--since')) {
 	const since = String(flag('--since'));
 	urls = sitemapUrls(host).filter((u) => u.lastmod && u.lastmod.slice(0, 10) >= since).map((u) => u.url);
