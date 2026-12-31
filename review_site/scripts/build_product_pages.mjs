@@ -33,6 +33,13 @@ const DRY = argv.includes('--dry');
 const FACTS_ONLY = argv.includes('--facts-only');   // 본사이트 글 사실값(product_facts.json)만 쓰고 DB 는 건드리지 않는다
 const PUBLISH_WAVE = Number(argv[argv.indexOf('--publish-wave') + 1]) || 1;
 if (!SB || !KEY) { console.error('SUPABASE_URL / SUPABASE_SERVICE_KEY 필요'); process.exit(1); }
+// 12/29 CON-23: 이름과 상세가 서로 다른 상품인 DB 행(목록·이유는 src/data/mixed_products.json). 페이지·글 사실값·분류 가격 통계에서 뺀다.
+//   상품 자체는 판매 중이라 retire() 의 '판매 종료' 표시는 붙지 않는다(404). 목록을 못 읽으면 예전처럼 그대로 진행한다(매일 갱신이 먼저).
+export function mixedProductIds(file = path.resolve(SITE_DIR, '../src/data/mixed_products.json')) {
+  try { return new Set(Object.keys(JSON.parse(fs.readFileSync(file, 'utf8')).ids)); }
+  catch (e) { console.error(`뒤섞인 상품 목록을 읽지 못함: ${e.message}`); return new Set(); }
+}
+const MIXED = mixedProductIds();
 
 const H = { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' };
 
@@ -391,7 +398,7 @@ async function main() {
   for (const p of products) {
     const k = String(p.category || '').split('>').map((s) => s.trim()).filter(Boolean).join('>');
     const v = num(p.price_numeric);
-    if (k && v) (leafPrices.get(k) || leafPrices.set(k, []).get(k)).push(v);
+    if (k && v && !MIXED.has(String(p.product_id))) (leafPrices.get(k) || leafPrices.set(k, []).get(k)).push(v);
   }
   for (const a of leafPrices.values()) a.sort((x, y) => x - y);
 
@@ -400,7 +407,7 @@ async function main() {
   const facts = {};
   for (const p of products) {
     const id = String(p.product_id);
-    if (!blog.has(id) || facts[id] || !p.name) continue;
+    if (!blog.has(id) || facts[id] || !p.name || MIXED.has(id)) continue;
     const d = buildPage(p, { leafPrices, wave1Min }).data;
     facts[id] = {
       score: d.score, label: d.label, parts: d.parts, price: d.price, orig: d.orig, discount: d.discount, rating: d.rating, reviews: d.reviews,
@@ -428,7 +435,7 @@ async function main() {
   for (const p of products) {
     const id = String(p.product_id);
     // 분류가 내부 태그(예: 추천(MIN_PRICE_30D))인 상품은 분류·대안이 엉터리라 뺀다
-    if (blog.has(id) || seen.has(id) || !p.name || /^[^>]*\(/.test(p.category || '')) continue;
+    if (blog.has(id) || seen.has(id) || !p.name || MIXED.has(id) || /^[^>]*\(/.test(p.category || '')) continue;
     seen.add(id);
     pages.push(buildPage(p, { leafPrices, wave1Min }));
   }

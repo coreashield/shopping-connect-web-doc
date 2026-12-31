@@ -21,6 +21,8 @@ for (const f of fs.readdirSync(dir)) {
 }
 posts.sort((a, b) => a.date.localeCompare(b.date) || a.slug.localeCompare(b.slug));
 const lines = Object.entries(SUB).map(([cat, host]) => `/category/${SLUG[cat]}/ ${host}/ 301`);
+// 12/29 CON-23: 여행 비교 글은 /travel/compare/<글>/ 에만 있고 목록 주소는 404 였다 → 여행 첫 화면으로. 끝 슬래시 없는 주소까지 정확히 두 줄이라 글 주소에는 걸리지 않는다.
+lines.push('/travel/compare/ /travel/ 301', '/travel/compare /travel/ 301');
 const kept = posts.slice(0, MAX_RULES - lines.length);
 lines.push(...kept.map((p) => p.line));
 if (kept.length < posts.length) console.warn(`[redirects] 한도로 글 규칙 ${posts.length - kept.length}개 제외 (${kept.at(-1).date} 이후 최신 글)`);
