@@ -457,6 +457,11 @@ async function main() {
     pg.data.alts = alts;
     pg.published = pg.wave <= PUBLISH_WAVE;
   }
+  // GROW-03(REV-15b): 같은 품목 비교 가이드가 있으면 data.guide = { url, title, query, count } — 없으면 칸을 만들지 않는다(lib/guide_link.mjs, 읽기만)
+  const { buildGuideIndex, matchGuideForProduct } = await import('../lib/guide_link.mjs');
+  const guideIdx = buildGuideIndex();
+  for (const pg of pages) { const g = matchGuideForProduct({ product_id: pg.product_id, name: pg.data.fullName, cat_path: pg.cat_path }, guideIdx); if (g) pg.data.guide = g; }
+  console.log(`비교 가이드 연결 ${pages.filter((x) => x.data.guide).length}/${pages.length} (살아 있는 가이드 ${guideIdx.size}편)`);
 
   const waves = [1, 2, 3].map((w) => pages.filter((x) => x.wave === w).length);
   console.log(`물결 1 문턱 리뷰 ${wave1Min}+`);
