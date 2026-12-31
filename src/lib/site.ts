@@ -4,6 +4,8 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { topCategory } from './categories';
 import { cleanGuideData, guideCleanOn } from './guide-clean.mjs';
+import { withDailyStatus } from './travel-compare.mjs';
+import guidePrices from '../data/guide_prices.json';
 
 // categories: 이 호스트의 대분류. SITE_CATEGORY env 는 이 값을 쉼표로 이은 문자열이다.
 // since(YYYY-MM-DD): 이 날짜 이후 쓴 글만 이 호스트로 간다. 그 전 글은 색인·노출을 지키려고 본체에 그대로 둔다(301 없음).
@@ -83,7 +85,10 @@ export async function getGuides(): Promise<CollectionEntry<'guides'>[]> {
 export async function getTravelGuides(): Promise<CollectionEntry<'travel-guides'>[]> {
 	if (SITE_CATEGORY) return [];
 	const all = await getCollection('travel-guides');
-	return all.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+	// TRV-03: 상품 수·noindex·사이트맵·목록이 모두 오늘 판매 상태로 센다. 화면의 버튼은 GuidePost 가 같은 파일로 끈다
+	return all
+		.map((g) => ({ ...g, data: { ...g.data, products: withDailyStatus(g.data.products, guidePrices as any) } }))
+		.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
 }
 
 export async function getTravel(): Promise<CollectionEntry<'travel'>[]> {

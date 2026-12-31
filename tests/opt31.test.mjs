@@ -18,7 +18,7 @@ test('OPT-31 /travel/: 비교 가이드 카드가 표 위에, 색인 대상만, 
 	assert.equal(r.diagnostics.filter((d) => d.severity === 1).length, 0);
 });
 
-test('OPT-31 1호 글은 카드 대상(판매 중 3개 이상) → /travel/compare/fukuoka-yufuin-beppu-bus-tour/ 링크가 나온다', () => {
+test('OPT-31 1호 글은 카드 대상(판매 중 상품 있음) → /travel/compare/fukuoka-yufuin-beppu-bus-tour/ 링크가 나온다', () => {
 	const g = read('src/content/travel-guides/fukuoka-yufuin-beppu-bus-tour.md');
 	const products = JSON.parse(g.match(/^products: (.*)$/m)[1]);
 	assert.equal(travelCompareNoindex(products), false);
@@ -27,12 +27,12 @@ test('OPT-31 1호 글은 카드 대상(판매 중 3개 이상) → /travel/compa
 });
 
 // 비교 기준은 OPT-31 병합 직전 main(3c859d4b) — origin/main 으로 비교하면 병합 뒤 항상 실패한다(TASK-049 수정)
-test('OPT-31 기존 목록 보존: 제목·설명·요약·JSON-LD·표 행은 OPT-31 이전 main 과 같다', () => {
-	const before = execFileSync('git', ['show', '3c859d4b:src/pages/travel/index.astro'], { encoding: 'utf8' });
+// TRV-03(12/30)에서 제목·설명·요약을 비교 가이드 중심으로 바꿨다. 이제는 패키지 표(행·칸)와 안내 문구가 그대로인지만 본다
+test('OPT-31 기존 목록 보존: 패키지 표와 안내 문구는 OPT-31 이전 main 과 같다', () => {
+	const table = (s) => s.replace(/\r/g, '').slice(s.replace(/\r/g, '').indexOf('<table>'), s.replace(/\r/g, '').indexOf('</main>'));
+	const before = table(execFileSync('git', ['show', '3c859d4b:src/pages/travel/index.astro'], { encoding: 'utf8' }));
+	assert.ok(before.includes('effectiveTripStatus'));
 	const now = read('src/pages/travel/index.astro');
-	const removed = before.split(/\r?\n/).filter((l) => !now.split(/\r?\n/).includes(l));
-	assert.deepEqual(removed, [
-		"import { SITE_URL, getTravel } from '../../lib/site';",
-		"import { effectiveTripStatus } from '../../lib/travel-compare.mjs';",
-	]);
+	assert.equal(table(now), before);
+	assert.match(now, /'@type': 'ItemList',\s*name: tripTitle,\s*itemListElement: trips\.map\(\(t, i\) => \(\{/);   // 표와 같은 상품 목록의 구조화 자료
 });

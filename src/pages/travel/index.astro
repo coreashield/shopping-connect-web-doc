@@ -5,11 +5,11 @@ import BaseHead from '../../components/BaseHead.astro';
 import Footer from '../../components/Footer.astro';
 import Header from '../../components/Header.astro';
 import { SITE_URL, getTravel, getTravelGuides } from '../../lib/site';
-import { effectiveTripStatus, travelCompareNoindex, TRAVEL_COMPARE_BASE } from '../../lib/travel-compare.mjs';
+import { effectiveTripStatus, travelCompareNoindex, TRAVEL_COMPARE_BASE, ENDED_TRIPS } from '../../lib/travel-compare.mjs';
 import { TRAVEL_PRICE_ON, PRICE_CELL, scrubPriceText } from '../../lib/travel-price.mjs';   // TRV-02: 비교 글 카드의 금액 숨김
 import { AUTHOR_NODE, ORGANIZATION } from '../../consts';
 
-const trips = await getTravel();
+const trips = (await getTravel()).filter((t) => !ENDED_TRIPS.has(t.id));   // TRV-03: 끝나고 노출도 없는 옛 상품 2개는 목록에서도 뺀다
 // 서브도메인 빌드에는 여행 섹션이 없다.
 if (trips.length === 0) return Astro.redirect('/', 301);
 
@@ -17,22 +17,25 @@ const won = (n: number) => n.toLocaleString('ko-KR') + '원';
 const STATUS_LABEL: Record<string, string> = {
 	available: '예약 가능', confirmed: '출발 확정', urgent: '긴급 모객', sold_out: '판매 종료',
 };
-const prices = trips.map((t) => t.data.salePrice ?? t.data.price).sort((a, b) => a - b);
 const checked = trips.map((t) => t.data.priceCheckedAt).sort().at(-1)!;
-const title = `해외 패키지여행 ${trips.length}선 가격·출발일 비교`;
-const onSaleTrips = trips.filter((t) => effectiveTripStatus(t.data.status, t.data.departureDate) !== 'sold_out').length;
-const description = `네이버 티켓·패키지 해외 패키지 ${trips.length}개(판매 중 ${onSaleTrips}개)를 1인 요금과 출발일 기준으로 정리했다. ${won(prices[0])}부터 ${won(prices.at(-1)!)}까지.`;
-const summary = `이 페이지는 네이버 티켓·패키지에서 파는 해외 패키지여행 ${trips.length}개를 한 표로 비교한 목록이다. 1인 요금은 ${won(prices[0])}부터 ${won(prices.at(-1)!)}까지 분포하고, 몽골 4박5일과 태국 허니문처럼 150만원대인 상품부터 스코틀랜드 골프 8박10일처럼 3천만원대인 상품까지 가격대가 넓다. 각 상품은 출발일이 하나로 고정된 확정 출발 상품이라 날짜를 고를 수 없고, 좌석이 소진되면 판매가 닫힌다. 표에는 여행사, 항공사, 일정 길이, 판매 상태를 함께 적었고 상품별 상세 페이지에서 포함 사항과 자주 묻는 질문을 볼 수 있다. 가격은 ${checked} 기준이며 판매처에서 수시로 바뀐다.`;
+const openTrips = trips.filter((t) => effectiveTripStatus(t.data.status, t.data.departureDate) !== 'sold_out').length;
 const url = `${SITE_URL}/travel/`;
-// 12/19 OPT-31: 여행 비교 가이드(/travel/compare/) 카드 — 판매 중 3개 이상(=색인 대상)인 글만 최신순. 표·JSON-LD·제목·설명은 그대로.
+// 12/19 OPT-31: 여행 비교 가이드(/travel/compare/) 카드 — 판매 중 상품이 있는(=색인 대상) 글만 최신순. 표·JSON-LD·제목·설명은 그대로.
 const guideCards = (await getTravelGuides())
 	.filter((g) => !travelCompareNoindex(g.data.products))
 	.sort((a, b) => +(b.data.updatedDate ?? b.data.pubDate) - +(a.data.updatedDate ?? a.data.pubDate))
 	.map((g) => {
 		const on = g.data.products.filter((p: any) => p.status !== 'OFF');
 		const ps = on.map((p: any) => p.price).sort((a: number, b: number) => a - b);
-		return { href: `${TRAVEL_COMPARE_BASE}${g.id}/`, title: TRAVEL_PRICE_ON ? g.data.title : scrubPriceText(g.data.title) || g.data.title, image: g.data.heroImage, count: on.length, min: ps[0], max: ps.at(-1) };
+		return { href: `${TRAVEL_COMPARE_BASE}${g.id}/`, title: TRAVEL_PRICE_ON ? g.data.title : scrubPriceText(g.data.title) || g.data.title, image: g.data.heroImage, query: g.data.query, domestic: /국내/.test(g.data.category ?? ''), count: on.length, min: ps[0], max: ps.at(-1) };
 	});
+// TRV-03: 이 페이지의 대부분은 비교 가이드다. 국내 주제 글이 하나라도 있으면 제목에 저절로 '국내외'가 들어간다
+//   '해외 패키지여행'은 12월에 실제로 클릭이 온 검색어라 제목과 설명에서 빼지 않는다
+const scope = guideCards.some((c) => c.domestic) ? '국내·해외' : '해외';
+const title = `해외 패키지여행·${scope === '해외' ? '' : '국내외 '}투어 상품 비교 가이드`;
+const tripTitle = `네이버 해외 패키지여행 ${trips.length}개`;
+const description = `해외 패키지여행 ${trips.length}개(출발일이 남은 상품 ${openTrips}개)와 ${scope} 투어·배편 비교 가이드 ${guideCards.length}편을 모았다. 가이드는 판매처, 리뷰 수, 평점, 코스 표기를 비교하고 가격은 판매처에서 확인한다.`;
+const summary = `이 페이지는 네이버 쇼핑에서 파는 ${scope} 여행 상품을 목적지별로 비교한 가이드 ${guideCards.length}편의 목록이다. ${guideCards.slice(0, 5).map((c) => c.query).join(', ')} 등을 다룬다. 가이드마다 판매처, 리뷰 수, 평점, 상품명에 적힌 코스를 비교했다. 가격은 날짜와 인원에 따라 달라 가이드에 적지 않았으므로 판매처에서 확인해야 한다. 맨 아래 표는 네이버 티켓·패키지의 해외 패키지여행 ${trips.length}개이고, 출발일이 남은 상품은 ${openTrips}개다.`;
 
 const ld = [
 	{
@@ -42,7 +45,7 @@ const ld = [
 	},
 	{
 		'@context': 'https://schema.org', '@type': 'ItemList',
-		name: title,
+		name: tripTitle,
 		itemListElement: trips.map((t, i) => ({
 			'@type': 'ListItem', position: i + 1,
 			item: {
@@ -59,7 +62,7 @@ const ld = [
 		'@context': 'https://schema.org', '@type': 'BreadcrumbList',
 		itemListElement: [
 			{ '@type': 'ListItem', position: 1, name: '홈', item: `${SITE_URL}/` },
-			{ '@type': 'ListItem', position: 2, name: '여행 패키지', item: url },
+			{ '@type': 'ListItem', position: 2, name: '여행', item: url },
 		],
 	},
 ];
@@ -82,6 +85,7 @@ const ld = [
 			td.name a { font-weight: 600; }
 			.tg { margin: 0 0 1.6em; }
 			.tg h2 { font-size: 1.2em; margin: 0 0 .6em; }
+			.trip-title { font-size: 1.2em; margin: 0 0 .6em; }
 			.tg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .8em; }
 			.tg-card { display: block; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; overflow: hidden; text-decoration: none; color: inherit; }
 			.tg-card img { width: 100%; aspect-ratio: 16/10; object-fit: cover; display: block; }
@@ -106,13 +110,14 @@ const ld = [
 								{c.image && <img src={c.image} alt={c.title} loading="lazy" />}
 								<div class="tg-body">
 									<div class="tg-title">{c.title}</div>
-									<div class="tg-meta">상품 {c.count}개 · {TRAVEL_PRICE_ON ? `${won(c.min)}${c.max !== c.min ? `~${won(c.max)}` : ''}` : `가격은 ${PRICE_CELL}`}</div>
+									<div class="tg-meta">판매 중 상품 {c.count}개 · {TRAVEL_PRICE_ON ? `${won(c.min)}${c.max !== c.min ? `~${won(c.max)}` : ''}` : `가격은 ${PRICE_CELL}`}</div>
 								</div>
 							</a>
 						))}
 					</div>
 				</section>
 			)}
+			<h2 class="trip-title">{tripTitle}</h2>
 			<table>
 				<thead>
 					<tr><th>상품</th><th>1인 요금</th><th>출발일</th><th>일정</th><th>여행사</th><th>상태</th></tr>

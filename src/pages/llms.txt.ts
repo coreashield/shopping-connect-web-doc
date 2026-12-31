@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { getGuides, getPosts, getTravel } from '../lib/site';
 import { listed } from '../lib/pruned';
 import { categoryList, topicHubs } from '../lib/categories';
+import { ENDED_TRIPS } from '../lib/travel-compare.mjs';
 import { ORGANIZATION_SAME_AS, SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from '../consts';
 
 // /llms.txt — 비Google AI 크롤러용 사이트 안내 (GEO 2026-09-07).
@@ -19,7 +20,7 @@ export const GET: APIRoute = async () => {
 	const hubs = topicHubs(posts, 15);
 	const cats = categoryList(posts);
 	const guides = await getGuides();
-	const trips = await getTravel();
+	const trips = (await getTravel()).filter((t) => !ENDED_TRIPS.has(t.id));
 	const today = new Date().toISOString().slice(0, 10);
 
 	const hubLines = hubs.map((h) => {
@@ -51,7 +52,7 @@ export const GET: APIRoute = async () => {
 		...catLines,
 		...(trips.length
 			? ['', '## 여행 패키지 (네이버 여행 커넥트 제휴)',
-				`- [해외 패키지여행 ${trips.length}선 가격·출발일 비교](${SITE_URL}/travel/)`,
+				`- [여행 상품 비교 가이드](${SITE_URL}/travel/)`,
 				...trips.map((t) => `- [${t.data.title}](${SITE_URL}/travel/${t.id}/): ${won(t.data.salePrice ?? t.data.price)}, ${t.data.departureDate} 출발, ${t.data.nights}, ${t.data.agency}`)]
 			: []),
 		...(guides.length ? ['', '## 비교 가이드', ...guides.map((g) => `- [${g.data.title}](${SITE_URL}/guide/${g.id}/): ${g.data.query} 상품 ${g.data.products.length}개 비교`)] : []),

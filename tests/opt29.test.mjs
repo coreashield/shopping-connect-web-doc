@@ -61,11 +61,12 @@ test('② /travel/compare/ 는 /travel/ 아래(OPT-25 구글 핵심 허용 경�
   assert.match(g, /const url = `\$\{SITE_URL\}\$\{basePath\}\$\{slug\}\/`;/);
 });
 
-test('③ 판매 중 3개 미만이면 noindex', () => {
+test('③ 살 수 있는 상품이 하나도 없으면 noindex (12/30 부터: 1개라도 있으면 색인에 둔다)', () => {
   const P = (status) => ({ status });
   assert.equal(onSaleCount([P('ON'), P(), P('OFF')]), 2);
-  assert.equal(travelCompareNoindex([P('ON'), P('ON'), P('OFF'), P('OFF')]), true);
-  assert.equal(travelCompareNoindex([P('ON'), P(), P('ON'), P('OFF')]), false);
+  assert.equal(travelCompareNoindex([P('OFF'), P('OFF'), P('OFF')]), true);
+  assert.equal(travelCompareNoindex([P('ON'), P('OFF'), P('OFF')]), false);
+  assert.equal(travelCompareNoindex([P(), P('OFF')]), false);
   assert.equal(travelCompareNoindex([]), true);
   assert.match(read('src/pages/travel/compare/[...slug].astro'), /noindex=\{noindex\}/);
 });
