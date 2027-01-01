@@ -7,7 +7,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { stripTypeScriptTypes } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { transform } from '@astrojs/compiler';
+import { createMarkdownProcessor } from '@astrojs/markdown-remark';
+import { experimental_AstroContainer as AstroContainer } from 'astro/container';
+import remarkDiscontinued from '../src/lib/remark-discontinued.mjs';
+import remarkBuyLinkRel from '../src/lib/remark-buy-link-rel.mjs';
+import { dropMixed, hidesBuy, stripBuyLinks, withoutBuyLinks } from '../src/lib/mixed-products.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
@@ -147,4 +154,77 @@ test('⑨ 뒤섞인 상품을 뺀 비교 가이드 2편: 제목·본문의 개�
 		// 남은 개수보다 큰 "N종·N개 상품·N번"이 없다
 		for (const [t, k] of raw.matchAll(/(\d+)(?:종 |종비|개 상품|번(?:은|과|이|\s))/g)) assert.ok(+k <= n, `${slug} "${t}"`);
 	}
+});
+
+// 2027-01-01 추가(PM B 결재 12/31 21:5x·1/1 09:5x): 분류 모음과 글 화면. 규칙 시험은 번호를 여기 고정한다 — 상품을 바로잡아 목록에서 빼도 깨지지 않게
+const IDS = { 808730266486354: 'x', 808747610162802: 'x', 824592142415819: 'x', 805535600226658: 'x', 849380208198464: 'x', 807662789095073: 'x', 809822161983938: 'x' };
+const HIDE = ['808730266486354-20260710', '808730266486354-20260816', '808730266486354-20260915', '808747610162802-20260712', '808747610162802-20260923', '824592142415819-20261121', '805535600226658-20260718'];
+const js = (code) => `data:text/javascript,${encodeURIComponent(code)}`;
+const astro = async (src, filename, imports = {}) => {
+	const { code } = await transform(src, { filename, compact: true, internalURL: import.meta.resolve('astro/compiler-runtime'), resolvePath: async (s) => s });
+	let out = stripTypeScriptTypes(code).replace(/^import "[^"]*type=style[^"]*";$/gm, '');
+	for (const [from, to] of Object.entries(imports)) { assert.ok(out.includes(`'${from}'`), from); out = out.replaceAll(`'${from}'`, JSON.stringify(to)); }
+	return js(out);
+};
+
+test('⑩ 분류 모음 화면: 뒤섞인 상품은 카드·개수·가격 통계·ItemList·대표 사진에서 빠지고 나머지는 처음부터 없던 것과 같다', async () => {
+	const blank = await astro('<i></i>', 'Blank.astro');
+	const head = await astro('---\nconst { imageUrl } = Astro.props;\n---\n<meta name="thumb" content={imageUrl} />', 'Head.astro');
+	const render = async (ids, posts) => {
+		const page = await astro(read('src/pages/topic/[topic].astro').replace('Astro.site)', "'https://x.test')"), 'topic.astro', {
+			'../../lib/canonical': js("export const pidOf = (p) => p.data.productId ?? p.id.match(/-(\\d{6,})-\\d{8}$/)?.[1]; export const primaryIds = (a) => { const m = new Map(); for (const p of a) if (!m.has(pidOf(p))) m.set(pidOf(p), p.id); return m; };"),
+			'../../lib/snippet': js('export const postThumb = (h) => h; export const listThumb = (a) => a[0]?.data.heroImage;'),
+			'../../lib/site': js('export const getPosts = async () => [];'), '../../lib/categories': js('export const topicHubs = () => [];'), '../../consts': js("export const SITE_TITLE = 's';"),
+			'../../lib/mixed-products.mjs': pathToFileURL(path.join(ROOT, 'src/lib/mixed-products.mjs')).href, '../../data/mixed_products.json': js(`export default { ids: ${JSON.stringify(ids)} };`),
+			'../../components/BaseHead.astro': head, '../../components/Header.astro': blank, '../../components/Footer.astro': blank,
+		});
+		const box = await AstroContainer.create();
+		return box.renderToString((await import(page)).default, { props: { sub: '주방가구', posts }, partial: false });
+	};
+	const p = (pid, price, file = pid) => ({ id: `misc-${file}-20261201`, data: { title: `상품${pid}`, productId: pid, productPrice: price, productStore: `s${pid}`, heroImage: `/${pid}.jpg`, affiliateUrl: `https://naver.me/x${price}`, pubDate: new Date('2026-12-01') } });
+	const bad = p('808730266486354', 999000), saved = p('805551937991332', 300, '807662789095073');   // saved = 파일 이름만 뒤섞인 번호(고쳐서 살린 글)
+	const good = [p('100000000000001', 100), p('100000000000002', 200)];
+	const html = await render(IDS, [bad, ...good, saved]);
+	assert.ok(!html.includes('808730266486354') && !html.includes('999,000'), html);
+	assert.match(html, /805551937991332/);
+	assert.match(html, /"numberOfItems":3/);
+	assert.match(html, />최고<\/dt><dd[^>]*>300원</);
+	assert.equal(html, await render(IDS, [...good, saved]), '나머지 화면은 그대로');
+	assert.match(await render({}, [bad, ...good, saved]), /\/go\/808730266486354\?/, '목록에서 번호를 지우면 돌아온다');
+	assert.match(read('src/pages/topic/[topic].astro'), /return topicHubs\(posts, 15\)\.map/, '허브를 만드는 기준은 거르기 전 글 15개');
+});
+
+test('⑪ 뒤섞인 상품 글 7편: 구매 버튼과 본문 구매 링크가 사라지고 나머지 본문은 그대로다', async () => {
+	const md = await createMarkdownProcessor({ remarkPlugins: [remarkDiscontinued, remarkBuyLinkRel] });
+	const body = async (slug) => (await md.render(post(slug).body, { frontmatter: { productId: post(slug).get('productId'), saleStatus: post(slug).get('saleStatus') } })).code;
+	const LINK = /<p><a href="\/go\/[^"]*"[^>]*>[^<]*<\/a><\/p>\n?/;
+	const hide = (slug) => hidesBuy({ productId: post(slug).get('productId'), saleStatus: post(slug).get('saleStatus') }, IDS);
+	for (const s of HIDE) {
+		const html = await body(`misc-${s}`), cut = stripBuyLinks(html);
+		assert.equal(hide(`misc-${s}`), true, s);
+		assert.match(html, LINK, s);
+		assert.equal(cut, html.replace(LINK, ''), s);
+		assert.doesNotMatch(cut, /\/go\/|naver\.me/, s);
+	}
+	// 고쳐서 살린 글 2편과 이미 판매 종료로 버튼이 없는 글 2편은 대상이 아니다
+	for (const s of ['807662789095073-20261227', '809822161983938-20261208', '849380208198464-20260712', '849380208198464-20260910']) assert.equal(hide(`misc-${s}`), false, s);
+	assert.match(await body('misc-807662789095073-20261227'), /\/go\/805551937991332/);
+	assert.equal(stripBuyLinks('<p>가 <a href="https://naver.me/x">나</a> 다 <a href="/guide/">라</a></p>'), '<p>가 나 다 <a href="/guide/">라</a></p>');
+});
+
+test('⑫ 글 화면이 위 규칙을 쓴다: 구매 주소를 넘기지 않고 본문을 바꿔 그린다', () => {
+	const src = read('src/pages/blog/[...slug].astro');
+	assert.match(src, /affiliateUrl=\{hideBuy \? undefined : post\.data\.affiliateUrl\}/);
+	assert.match(src, /await render\(hideBuy \? withoutBuyLinks\(post\) : post\)/);
+	assert.match(src, /hidesBuy\(\{ productId: pidOf\(post\), saleStatus: \(post\.data as any\)\.saleStatus \}, mixed\.ids\)/);
+	const entry = { id: 'a', rendered: { html: '<p>가</p>\n<p><a href="/go/1?u=x">나</a></p>', metadata: { headings: [] } } };
+	assert.deepEqual(withoutBuyLinks(entry), { id: 'a', rendered: { html: '<p>가</p>\n', metadata: { headings: [] } } });
+	assert.equal(withoutBuyLinks({ id: 'b' }).id, 'b', '완성된 본문이 없으면 그대로');
+	assert.deepEqual(dropMixed([{ id: 'a' }, { id: '849380208198464' }, { id: 'b' }], IDS, (x) => x.id).map((x) => x.id), ['a', 'b']);
+});
+
+test('⑬ 집밥정식 글: 작업 메모와 새어 나온 제목 줄이 없고, 설명란은 본문에 있는 문장이다', () => {
+	const p = post('misc-925535134898594-20261229');
+	assert.doesNotMatch(p.raw, /제목 형식은|덮어쓰기 규칙|매일 급여하는 집에 맞는 구성/);
+	assert.ok(p.get('description').length > 50 && p.body.includes(p.get('description')));
 });
