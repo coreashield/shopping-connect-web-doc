@@ -1,0 +1,70 @@
+/* UI-02 (TASK-089, 2027-01-01 대표 승인 · PM 지시) 여행 화면 전용 스타일.
+   /travel/ 허브(src/pages/travel/index.astro)와 여행 패키지 상세(src/layouts/TravelPost.astro)에서만 <link> 로 읽는다.
+   두 파일 안의 <style> 은 Astro 가 범위 표시를 붙여 특이도가 한 단계 높아진다(.tg-card[data-astro-cid-…]).
+   그래서 여기 선택자는 section.tg·main.trip 같은 고정 조상을 앞에 붙여 특이도로 이긴다(읽는 순서에 기대지 않음). */
+
+@keyframes trvFadeUp {
+	from { opacity: 0; transform: translateY(8px); }
+	to { opacity: 1; transform: none; }
+}
+
+/* 허브 카드 */
+section.tg .tg-list a.tg-card {
+	border-radius: 14px;
+	border-color: #e3e9e5;
+	background: #fff;
+	box-shadow: 0 1px 2px rgba(16, 40, 28, .05);
+	transition: transform .22s ease, box-shadow .22s ease;
+	animation: trvFadeUp .4s ease both;
+}
+section.tg .tg-list a.tg-card:hover {
+	transform: translateY(-3px);
+	box-shadow: 0 8px 20px rgba(16, 40, 28, .12);
+}
+section.tg .tg-list a.tg-card img {
+	aspect-ratio: 16 / 9;
+	transition: transform .22s ease;
+}
+section.tg .tg-list a.tg-card:hover img { transform: scale(1.03); }
+.tg-badge {
+	display: inline-block;
+	font-size: .75em;
+	font-weight: 700;
+	line-height: 1;
+	padding: .35em .7em;
+	margin-bottom: .45em;
+	border-radius: 999px;
+	background: #edf7f1;
+	color: #047a3e;
+}
+
+/* 요약 박스: 허브는 고지 문단 바로 뒤, 상세는 main.trip 안. 글자는 그대로 두고 배경·선·행간만 */
+p.disclosure + p.summary,
+main.trip p.summary {
+	background: #f7faf8;
+	border-left: 3px solid #047a3e;
+	border-radius: 0 10px 10px 0;
+	padding: 1em 1.2em;
+	line-height: 1.8;
+	animation: trvFadeUp .4s ease both;
+}
+
+/* 상세 예약 버튼: 판매 종료(.off)는 건드리지 않는다 */
+main.trip a.cta:not(.off) {
+	background: #047a3e;
+	transition: background-color .18s ease;
+}
+main.trip a.cta:not(.off):hover { background: #036332; }
+
+@media (prefers-reduced-motion: reduce) {
+	section.tg .tg-list a.tg-card,
+	section.tg .tg-list a.tg-card img,
+	p.disclosure + p.summary,
+	main.trip p.summary,
+	main.trip a.cta:not(.off) {
+		animation: none;
+		transition: none;
+	}
+	section.tg .tg-list a.tg-card:hover,
+	section.tg .tg-list a.tg-card:hover img { transform: none; }
+}

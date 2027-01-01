@@ -2,6 +2,7 @@
 // 여행 커넥트 허브 (2026-09-10). 상품 수가 적어 표 한 장으로 전부 비교시킨다.
 //   AI 인용은 상단 30%에서 44%가 나온다 → 요약 문단과 비교 표를 가장 위에 둔다.
 import BaseHead from '../../components/BaseHead.astro';
+import { pickTravelCover } from '../../lib/travel-cover.mjs';   // UI-02: 허브 카드 분위기 커버
 import Footer from '../../components/Footer.astro';
 import Header from '../../components/Header.astro';
 import { SITE_URL, getTravel, getTravelGuides } from '../../lib/site';
@@ -63,6 +64,11 @@ const ld = [
 		],
 	},
 ];
+// UI-02 (2027-01-01 대표 승인): 카드 그림을 판매처 배너(heroImage) 대신 분위기 커버 4장 중 하나로 바꾸고 지역 라벨을 단다.
+//   커버는 실제 여행지·상품 사진이 아니다 → 이 허브 카드에만 쓴다(비교 글 본문·og:image 는 heroImage 그대로).
+//   카드 객체를 만드는 줄은 열린 PR(TRV-03)이 고치고 있어 건드리지 않고, 만든 뒤에 image 만 갈아 끼운다.
+const covers = new Map(guideCards.map((c) => [c.href, pickTravelCover(c.href.slice(TRAVEL_COMPARE_BASE.length), c.title)]));
+for (const c of guideCards) c.image = covers.get(c.href)!.src;
 ---
 
 <!doctype html>
@@ -90,6 +96,7 @@ const ld = [
 			.tg-card .tg-meta { font-size: .85em; color: rgb(var(--gray)); margin-top: .25em; }
 			.note { font-size: .85em; color: rgb(var(--gray)); margin-top: 1.4em; line-height: 1.7; }
 		</style>
+		<link rel="stylesheet" href="/travel-ui.css" />
 	</head>
 	<body>
 		<Header />
@@ -105,6 +112,7 @@ const ld = [
 							<a class="tg-card" href={c.href}>
 								{c.image && <img src={c.image} alt={c.title} loading="lazy" />}
 								<div class="tg-body">
+									<span class="tg-badge">{covers.get(c.href)!.regionLabel}</span>
 									<div class="tg-title">{c.title}</div>
 									<div class="tg-meta">상품 {c.count}개 · {TRAVEL_PRICE_ON ? `${won(c.min)}${c.max !== c.min ? `~${won(c.max)}` : ''}` : `가격은 ${PRICE_CELL}`}</div>
 								</div>
