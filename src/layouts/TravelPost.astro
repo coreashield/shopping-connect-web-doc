@@ -8,7 +8,7 @@ import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 import { SITE_URL } from '../lib/site';
 import { AUTHOR_NODE, AUTHOR_DISPLAY_NAME, ORGANIZATION } from '../consts';
-import { effectiveTripStatus } from '../lib/travel-compare.mjs';
+import { effectiveTripStatus, ENDED_TRIPS } from '../lib/travel-compare.mjs';
 
 type Props = CollectionEntry<'travel'>['data'] & { slug: string };
 const {
@@ -89,7 +89,7 @@ const disclosure = '이 글은 네이버 여행 커넥트 활동의 일환이며
 <!doctype html>
 <html lang="ko">
 	<head>
-		<BaseHead title={title} description={description} type="article" imageUrl={heroImage} publishedTime={pubDate} modifiedTime={updatedDate} ads={false} />
+		<BaseHead title={title} description={description} type="article" imageUrl={heroImage} publishedTime={pubDate} modifiedTime={updatedDate} noindex={ENDED_TRIPS.has(slug)} ads={false} />
 		{ld.map((o) => <script type="application/ld+json" set:html={JSON.stringify(o)} />)}
 		<style>
 			.trip { max-width: 860px; margin: 0 auto; }

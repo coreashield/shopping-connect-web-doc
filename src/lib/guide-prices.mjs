@@ -97,3 +97,6 @@ export function blockMixed(prices, ids) {
   for (const id of ids || []) if (out[id]) out[id] = { ...out[id], status: 'BLOCKED' };
   return out;
 }
+
+/** 여행 비교 글용(TRV-03): 꺼졌거나 차단된 상품만, 가격 없이 */
+export const endedOnly = (entries) => Object.fromEntries(Object.entries(entries).filter(([, e]) => e.status !== 'ON').map(([id, { status, checkedAt }]) => [id, { status, checkedAt }]));
