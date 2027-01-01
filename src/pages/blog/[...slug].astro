@@ -20,6 +20,8 @@ import { isSoftDead } from '../../lib/soft-dead';
 import { isPruned } from '../../lib/pruned';
 import { isCompareTop } from '../../lib/compare-top';
 import { inRelatedTest, relatedForTest } from '../../lib/related-test';
+import { descriptionFor } from '../../lib/desc-table.mjs';
+import inc01Split from '../../data/inc01_compare_top.json';
 
 export async function getStaticPaths() {
 	const posts = await getPosts();
@@ -108,8 +110,10 @@ const offAlts = offAltCards(relatedPosts.slice(0, 5).map((p, i) => ({
 	same: !!mySub && subPath(p.data.category) === mySub,
 	reviews: factsOf(p.data.productId)?.reviews ?? 0,
 })), { off: !!rescue || ((post.data as any).saleStatus === 'discontinued' && !revived), sub: CURRENT_SUB?.slug ?? null });
+// 12/29 OPT-36: 설명란 끝에 딸려 온 본문 표 기호를 뺀다(메타 설명·JSON-LD·소개 문단 공통). digital·food·INCA-01 글은 판정까지 그대로(src/lib/desc-table.mjs)
+const description = descriptionFor(post.data.description, { id: post.id, site: CURRENT_SUB?.slug ?? null, split: inc01Split });
 ---
 
-<BlogPost {...post.data} facts={factsFor(factsOf(pid), post.data.productPrice, CURRENT_SUB?.slug)} sections={sections} relatedCards={relatedCards} offAlts={offAlts} offRescue={rescue} revived={revived} bodyImage={firstBodyImage(post.body)} guideLink={guideLink} relatedPosts={relatedPosts} hub={hub} comparison={comparison} compareTop={isCompareTop(post.id)} faq={faq} googleNoindex={googleNoindex} noindex={softDead || isPruned(post.id)} ads={false} headings={headings} canonicalPath={canonicalPath}>
+<BlogPost {...post.data} description={description} facts={factsFor(factsOf(pid), post.data.productPrice, CURRENT_SUB?.slug)} sections={sections} relatedCards={relatedCards} offAlts={offAlts} offRescue={rescue} revived={revived} bodyImage={firstBodyImage(post.body)} guideLink={guideLink} relatedPosts={relatedPosts} hub={hub} comparison={comparison} compareTop={isCompareTop(post.id)} faq={faq} googleNoindex={googleNoindex} noindex={softDead || isPruned(post.id)} ads={false} headings={headings} canonicalPath={canonicalPath}>
 	<Content />
 </BlogPost>
