@@ -15,7 +15,8 @@ section.tg .tg-list a.tg-card {
 	background: #fff;
 	box-shadow: 0 1px 2px rgba(16, 40, 28, .05);
 	transition: transform .22s ease, box-shadow .22s ease;
-	animation: trvFadeUp .4s ease both;
+	/* backwards: 끝난 뒤 값을 남기지 않는다. both·forwards 면 끝 값 transform: none 이 남아 hover 의 translateY 를 덮는다(QA 1차) */
+	animation: trvFadeUp .4s ease backwards;
 }
 section.tg .tg-list a.tg-card:hover {
 	transform: translateY(-3px);
@@ -46,7 +47,7 @@ main.trip p.summary {
 	border-radius: 0 10px 10px 0;
 	padding: 1em 1.2em;
 	line-height: 1.8;
-	animation: trvFadeUp .4s ease both;
+	animation: trvFadeUp .4s ease backwards;
 }
 
 /* 상세 예약 버튼: 판매 종료(.off)는 건드리지 않는다 */
