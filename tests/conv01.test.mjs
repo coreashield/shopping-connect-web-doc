@@ -19,7 +19,8 @@ const BLOCK = /\/\/ ── CONV-01 \(12\/28\)[\s\S]*?\/\/ ── CONV-01 끝\n/;
 // 고정값: CONV-01 직전 main(e7d028b1c)의 GuidePost.astro. head 를 일부러 바꾸는 PR 은 이 값을 같이 바꾼다.
 //   12/28 CONV-06: <head> 안 <style> 의 .guide max-width 한 줄(모바일 폭) → headSrc·css 갱신. 그 한 줄만 다르다는 것은 tests/conv06.test.mjs 가 검사.
 const BASE = {
-	headSrc: '4c5ea9e118415b5f40f334df9517705c18349515ea258147290d9e903a5cb91b', // 파일 처음 ~ </head> (CRLF→LF)
+	//   12/30 CON-15: 머리말 코드에 import 2줄·날짜 계산 → headSrc 만 갱신(컴파일된 head·css 는 그대로). 그 조각만 다르다는 것은 tests/conv06.test.mjs 가 검사.
+	headSrc: '05f58c2ffbe63a9c13e09b25f59c2fa3055a83bea1c52e80034cf0f19176ff51', // 파일 처음 ~ </head> (CRLF→LF)
 	headCompiled: 'ba75e30c4653acb84563ef24c38bfa58975df4bb9b2c1989697b88dcb0a6e682', // 컴파일된 템플릿의 <head>…</head>
 	scope: 'cs26ekm4', // filename 'GuidePost.astro' 로 변환했을 때 스타일 범위
 	css: 'f18c8300fe69ef93ca39939b89fbbb9cad643dbe1c50b7a39fe6e024b14a9c4a',
