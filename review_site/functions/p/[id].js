@@ -5,6 +5,7 @@
 import { getPage, cached } from '../../lib/db.js';
 import { layout, esc, won, fmtN, img, stars, scoreRing, breadcrumbLd, notFound, html, movedTo, card, SITE, catHref, trustOf, riskOf, reasonsOf, verdictLine, buyLabel, wonShort, cntShort } from '../../lib/render.js';
 import { priceValidUntil } from '../../lib/offer.js';
+import { guideCard, aiBrief, pricePos } from '../../lib/guide_card.js';   // GROW-03: 비교 가이드 카드·핵심 요약(첫 화면·구매 버튼·head 는 그대로)
 
 const PART_LABEL = { rating: ['평점', 40], reviews: ['리뷰 수', 25], price: ['같은 분류 가격', 20], attrs: ['리뷰 항목 만족', 15] };
 
@@ -80,6 +81,7 @@ function renderEnded(row, env) {
 ${alts.length ? `<section class="kcard"><h2 class="kh">같은 ${esc(leaf)} 판매 중인 상품</h2>
   <div class="pgrid" role="list">${alts.map((a) => card(a, 'ended_alt')).join('')}</div>
 </section>` : ''}
+${guideCard(d.guide, { ended: true })}${aiBrief(row.name, d, { ended: true })}
 ${d.attrs?.length ? `<section class="kcard"><h2 class="kh">판매 당시 구매자 리뷰 항목 평가</h2>
   <ul class="attrs">${d.attrs.map((a) => `<li><span class="a-l">${esc(a.label)}</span><span class="bar"><i style="width:${a.pct}%"></i></span><span class="a-v">"${esc(a.top)}" <b>${a.pct}%</b></span></li>`).join('')}</ul>
 </section>` : ''}
@@ -169,7 +171,7 @@ function render(row, env) {
     ['👍', '리뷰 기반 장점', `<ul class="dot-list">${reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`],
     ['⚠️', '단점 및 주의사항', `<ul class="dot-list">${d.unfit.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`],
     d.pricePct != null ? ['💰', '같은 분류 안 가격 위치', `<div class="pmap"><span class="pmap-track"><i style="left:${d.pricePct}%"></i></span><span class="pmap-l">싼 쪽</span><span class="pmap-r">비싼 쪽</span></div>
-      <p>${esc(d.leaf)} ${fmtN(d.leafN)}개 중 <b>${d.pricePct <= 50 ? `싼 쪽 하위 ${Math.max(1, d.pricePct)}%` : `비싼 쪽 상위 ${Math.max(1, 100 - d.pricePct)}%`}</b>, 중앙값 ${won(d.leafMedian)}.</p>`] : null,
+      <p>${esc(d.leaf)} ${fmtN(d.leafN)}개 중 <b>${pricePos(d)}</b>, 중앙값 ${won(d.leafMedian)}.</p>`] : null,
     ['🧮', '구매 점수 계산', `<ul class="parts">${parts}</ul><p class="muted"><a href="/about/">계산 방법</a> — 판매처·광고비는 반영하지 않습니다.</p>`],
     ['✅', '현명한 선택 기준', `<ol class="num-list">${d.checks.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>`],
     ['🏁', '최종 결론', `<p><b>${esc(d.label)}</b> — ${esc(verdictLine(d.score))}</p>${buy('verdict')}`],
@@ -206,8 +208,9 @@ ${hero}
 ${decision}
 ${fitGrid}
 ${checkGrid}
+${aiBrief(row.name, d)}
 <div class="detail-cols">
-  <div>${judge}${compare}</div>
+  <div>${judge}${compare}${guideCard(d.guide)}</div>
   <aside class="detail-side">${others}${specSide}</aside>
 </div>
 <p class="back"><a class="btn btn-light" href="${catHref(d.cats)}">← 목록으로 돌아가기</a></p>
