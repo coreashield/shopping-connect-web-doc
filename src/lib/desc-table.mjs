@@ -35,5 +35,28 @@ export function descriptionFor(description, { id, site, split }) {
 	if (site === 'digital') return description;
 	if (site === 'food') return description;
 	if (split.test.includes(id) || split.control.includes(id)) return description;
-	return stripTable(description);
+	return trimCutTail(stripTable(description));
+}
+
+// 1/2 OPT-39 ②(opt-aeo 제안, PM B 결재 12/31·1/1): 발행기가 본문 앞 150자를 그대로 잘라 끝이 깨진 설명란 정리(렌더 시점만, md 파일은 그대로).
+//   ⓐ 강조 표시 [HL] 가운데가 잘린 글("…평점은 [H") ⓑ 첫 소제목 "이런 경우에 맞다"가 딸려 온 글("…이다. 이런 경우에")
+//   규칙: 마지막 온전한 문장까지만 남긴다. 그러면 90자가 안 되는 글은 상품을 말하는 하나뿐인 문장이 통째로 사라지므로,
+//     끊긴 그 문장을 ", 판매 페이지 … 평점은 [H" 앞에서 끊어 "…이다."로 맺는다(PM 승인 1/2). 문장 중간에서 끊긴 다른 글은 손대지 않는다(PM 결정 1/1).
+//   보류(digital·food·INCA-01)는 descriptionFor 의 조건을 그대로 따른다. 되돌리기: revert PR.
+const CUT_MARK = /\[\/?(?:HL?)?$/;
+const CUT_LIST = /[.!?] (?:- )?이런(?: 경(?:우(?:에(?: 맞다?)?)?)?)?$/;
+const KEEP_MIN = 90;
+const hasFinal = (ch) => (ch.charCodeAt(0) - 0xac00) % 28 > 0;   // 받침이 있는가
+
+export function trimCutTail(description) {
+	if (typeof description !== 'string') return description;
+	const s = description.replace(/\[\/?HL\]/g, '').replace(/\s+/g, ' ').trim();
+	if (!CUT_MARK.test(s) && !CUT_LIST.test(s)) return description;
+	const end = endOfLastSentence(s);
+	const kept = s.slice(0, end).trim();
+	if (kept.length >= KEEP_MIN) return kept;
+	// 끊긴 마지막 문장 안에서만 찾는다(앞의 온전한 문장은 지우지 않는다). "…하므로"는 "하므다"가 되므로 맺지 않는다
+	const clause = s.slice(end).match(/^(.+?)(이고|이며|으로|(?<!므)로), 판매 페이지[^,]*$/);
+	if (clause) return s.slice(0, end) + clause[1] + (clause[2] !== '로' || hasFinal(clause[1].at(-1)) ? '이다.' : '다.');
+	return kept || description;
 }
