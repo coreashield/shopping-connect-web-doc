@@ -6,6 +6,7 @@ import BlogPost from '../../layouts/BlogPost.astro';
 import { hubForPost, subPath } from '../../lib/categories';
 import { getPostIndex, newestRelated } from '../../lib/post-index';
 import { compareForPost } from '../../lib/compare';
+import { sectionPreviews, uxDiet } from '../../lib/ux-diet.mjs';
 import { extractFaq } from '../../lib/faq';
 import { isGoogleIndexable } from '../../lib/google-index';
 import { comparePrimary, pidOf } from '../../lib/canonical';
@@ -93,7 +94,8 @@ const plain = (md: string) => md
 	.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`#>]/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const chunks = post.body ? post.body.split(/^## /m).slice(1) : [];
 const h2s = headings.filter((h) => h.depth === 2);
-const sections = h2s.map((h, i) => {
+// 12/29 CONV-08: 켠 사이트는 제목으로 짝을 맞춘다. 나머지는 '자주 묻는 질문'부터 한 칸씩 밀린 채 그대로다(진행 중인 비교가 끝나면 넓힌다, src/lib/ux-diet.mjs)
+const sections = uxDiet(CURRENT_SUB?.slug) ? sectionPreviews(post.body, h2s, plain) : h2s.map((h, i) => {
 	const text = chunks[i] ? plain(chunks[i].split('\n').slice(1).join('\n').split(/^### /m)[0]) : '';
 	return { slug: h.slug, title: h.text, preview: text.slice(0, 140) };
 }).filter((x) => x.title);

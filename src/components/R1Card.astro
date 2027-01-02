@@ -23,7 +23,7 @@ const con = f.checks[0] ?? null;
 				<span>리뷰 {f.reviews.toLocaleString('ko-KR')}개</span>
 				<span>리뷰 신뢰도 {trustOf(f.reviews)}</span>
 			</div>
-			<div class="r1-pc-price">{f.price && <strong>{f.price.toLocaleString('ko-KR')}원</strong>}{f.discount && <span class="r1-off">{f.discount}% 할인</span>}</div>
+			<div class="r1-pc-price">{f.price && <strong>{f.price.toLocaleString('ko-KR')}원</strong>}{(f.discount ?? 0) > 0 && <span class="r1-off">{f.discount}% 할인</span>}</div>
 		</div>
 	</div>
 	<div class="r1-verdict2">
