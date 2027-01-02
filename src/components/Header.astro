@@ -84,5 +84,11 @@ const showTravel = !SITE_CATEGORY;
 		nav { flex-wrap: wrap; padding: 0.5em 0 0.3em; }
 		.internal-links { flex-wrap: nowrap; width: 100%; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
 		nav .internal-links a { padding: 0.7em 0.7em; min-height: 44px; box-sizing: border-box; display: inline-flex; align-items: center; }
+		/* UI-02 (2027-01-01 대표 승인): 본사이트는 메뉴 7개가 한 줄에 안 들어가 '가격 데이'에서 뚝 끊겨 보였다(옆으로 밀린다는 표시가 없음).
+		   글자·안쪽 여백을 줄이고, 오른쪽 끝 1.8em 만 흐리게 해 더 있다는 것을 알린다. 끝까지 밀면 마지막 메뉴가 흐린 구간 밖에 오도록 같은 너비의 빈 칸을 뒤에 둔다.
+		   720px 이하에만 적용. 링크 주소·이름·순서·데스크톱 규칙은 그대로 */
+		.internal-links { font-size: 0.85rem; -webkit-overflow-scrolling: touch; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.8em), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 1.8em), transparent); }
+		.internal-links::after { content: ''; flex: 0 0 1.5em; }
+		nav .internal-links a { padding: 0.55em 0.6em; transition: background-color .16s ease, color .16s ease; }
 	}
 </style>
