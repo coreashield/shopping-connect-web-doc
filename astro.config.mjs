@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import { defineConfig, fontProviders } from 'astro/config';
+import { hotelNoindexPaths } from './src/lib/travel-hotel-files.mjs';
 import remarkDiscontinued from './src/lib/remark-discontinued.mjs';
 import remarkFaq from './src/lib/remark-faq.mjs';
 import remarkBuyLinkRel from './src/lib/remark-buy-link-rel.mjs';
@@ -194,6 +195,7 @@ function buildSoftDeadSet() {
 	return out;
 }
 const SOFT_DEAD = buildSoftDeadSet();
+const HOTEL_NOINDEX = hotelNoindexPaths(path.dirname(fileURLToPath(import.meta.url)));
 // 정리 대상 상품 글(10/20 대표 승인, src/lib/pruned.ts 와 같은 목록) — noindex 라 사이트맵에서도 뺀다.
 function buildPrunedSet() {
 	const root = path.dirname(fileURLToPath(import.meta.url));
@@ -227,6 +229,7 @@ export default defineConfig({
 				&& !TRAVEL_NOINDEX.has(new URL(page).pathname)   // TRV-03: noindex 인 여행 글
 				// 서브사이트의 /travel/ 은 홈으로 보내는 빈 리디렉트 페이지(여행은 본체만) — 사이트맵에서 뺀다(10/20 점검)
 				&& !(SITE_CATEGORY_ENV && /\/travel\/?$/.test(page))
+				&& !HOTEL_NOINDEX.has(new URL(page).pathname)   // HTL-02: 숙소가 모두 꺼진 호텔 글
 				// 가격 데이터 리포트(/data/)는 본체에만 있다 — 서브사이트의 /data/ 는 본체로 보내는 리디렉트 페이지(11/11)
 				&& !(SITE_CATEGORY_ENV && /\/data\/?$/.test(page)),
 			serialize(item) {

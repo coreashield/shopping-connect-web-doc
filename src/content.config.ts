@@ -1,6 +1,7 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
+import { hotelLoader } from './lib/travel-hotel-files.mjs';
 
 const blog = defineCollection({
 	// Load Markdown and MDX files in the `src/content/blog/` directory.
@@ -126,4 +127,8 @@ const travelGuides = defineCollection({
 	}),
 });
 
-export const collections = { blog, guides, travel, 'travel-guides': travelGuides };
+// HTL-02 (2026-12-30, TASK-080): 호텔 비교 글 — /travel/hotel/<주소>/. 본체 사이트에만 생긴다. 틀린 글은 그 글만 빠지게 따로 읽는다.
+//   칸 목록과 검사는 src/lib/travel-hotel-post.mjs. 요금·평점·리뷰 수 칸은 없다.
+const travelHotels = defineCollection({ loader: hotelLoader });
+
+export const collections = { blog, guides, travel, 'travel-guides': travelGuides, 'travel-hotels': travelHotels };

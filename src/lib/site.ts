@@ -96,3 +96,9 @@ export async function getTravel(): Promise<CollectionEntry<'travel'>[]> {
 	const all = await getCollection('travel');
 	return all.sort((a, b) => a.data.departureDate.localeCompare(b.data.departureDate));
 }
+
+/** HTL-02: 호텔 비교 글(/travel/hotel/) — 여행 섹션과 같이 본체 사이트에만. 최신순. 검사에 걸린 글은 읽을 때(src/lib/travel-hotel-files.mjs) 빠져 페이지·목록·사이트맵 어디에도 나가지 않는다 */
+export async function getTravelHotels(): Promise<CollectionEntry<'travel-hotels'>[]> {
+	if (SITE_CATEGORY) return [];
+	return (await getCollection('travel-hotels')).sort((a, b) => b.data.pubDate - a.data.pubDate);
+}

@@ -10,6 +10,8 @@ import { SITE_URL } from '../consts';
 import { SITE_CATEGORY } from '../lib/site';
 import { contentModified } from '../lib/modified';
 import market from '../data/market_reports.json';
+import { getTravelHotels } from '../lib/site';
+import { HOTEL_BASE, hotelNoindex } from '../lib/travel-hotel-post.mjs';
 
 // /sitemap-google.xml — 구글 Search Console 전용 사이트맵 (2026-09-29)
 //   구글에만 noindex(googlebot)를 건 옛 형식 글은 빼고, 색인 대상만 싣는다.
@@ -59,6 +61,8 @@ export const GET: APIRoute = async () => {
 		if (!isPruned(p.id) && isGoogleIndexable(url, p.body)) entries.push({ path: `/blog/${p.id}/`, loc: url, lastmod: day(contentModified(p.data) ?? p.data.pubDate) });   // 12/12 REV-01: 본문을 다시 쓴 날 또는 발행일(가격 확인만으로는 안 움직인다)
 	}
 
+	// HTL-02: 호텔 비교 글(/travel/hotel/) — 숙소가 모두 꺼진(noindex) 글은 넣지 않는다
+	for (const h of await getTravelHotels()) if (!hotelNoindex(h.data.hotels)) add(`${HOTEL_BASE}${h.id}/`, day(h.data.updatedDate ?? h.data.pubDate));
 	if (GOOGLE_CORE_ON) entries = googleSitemapPaths(entries, GOOGLE_CORE_GUIDES);
 	const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
 		+ entries.map((e) => `<url><loc>${esc(e.loc)}</loc>${e.lastmod ? `<lastmod>${e.lastmod}</lastmod>` : ''}</url>`).join('\n')
