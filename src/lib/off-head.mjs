@@ -6,7 +6,8 @@
 //   Discontinued(단종)로 쓰지 않는다: DB 의 OFF 에는 품절·판매 중지·제휴 링크 꺼짐이 섞여 있다. 칸을 빼면 틀릴 일이 없다.
 //   보류: digital 전체(REV-02 판정 1/13 뒤), INCA-01 시험군·비교군(최종 판정 2/8 뒤) — 판정이 끝나면 조건을 한 줄씩 지운다.
 //   되돌리기: revert PR(글 파일·DB 는 바뀌지 않아 다음 배포에 바로 돌아온다).
-const HOLD_SITES = ['digital'];
+//   food 전체도 보류(PM 결정 1/2): CONV-02 시험 글 15편이 섞여 있어 시험 도중에 화면 문장이 바뀐다. 푸는 날 1/27(CONV-02 판정 뒤) — 아래에서 'food' 를 지운다.
+const HOLD_SITES = ['digital', 'food'];
 
 /** 대체 링크(offRescue 결과)에 "검색용 값도 종료로" 표시를 붙인다. 판매 중·머리말 종료 글은 rescue 가 null 이라 그대로 지나간다.
  *  site: 서브 사이트 이름(본사이트는 null), split: src/data/inc01_compare_top.json */

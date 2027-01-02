@@ -59,10 +59,10 @@ test('OPT-37 대상이 아닌 글: 판매 중·보류(표시 없는 종료 글)�
 	assert.match(back.screenAnswer, /현재 판매 중인 상품이며/);
 });
 
-test('OPT-37 켜는 조건: 대체 링크가 있는 글만, digital 전체와 INCA-01 시험군·비교군은 보류', () => {
+test('OPT-37 켜는 조건: 대체 링크가 있는 글만, digital·food 전체와 INCA-01 시험군·비교군은 보류', () => {
 	const at = (o = {}) => withOffHead(RESCUE, { id: 'misc-1-20261201', site: null, split, ...o });
-	for (const site of [null, 'food', 'style', 'family', 'life']) assert.deepEqual(at({ site }), ON, String(site));
-	assert.equal(at({ site: 'digital' }), RESCUE);
+	for (const site of [null, 'style', 'family', 'life']) assert.deepEqual(at({ site }), ON, String(site));
+	for (const site of ['digital', 'food']) assert.equal(at({ site }), RESCUE, site);   // food 는 1/27(CONV-02 판정 뒤)에 위 줄로 옮긴다
 	assert.ok(split.test.length > 0 && split.control.length > 0);
 	for (const id of [...split.test, ...split.control]) assert.equal(at({ id }), RESCUE, id);
 	assert.equal(withOffHead(null, { id: 'misc-1-20261201', site: null, split }), null, '판매 중·머리말 종료 글');
@@ -84,14 +84,14 @@ test('OPT-37 실제 종료 글 전체: 대상은 가격·재고가 없고, 보�
 		const id = f.replace(/\.mdx?$/, ''), pid = get('productId') ?? id.match(/-(\d{6,})-\d{8}$/)?.[1];
 		const base = offRescue({ productId: pid, saleStatus: get('saleStatus'), guideLink: null, off });
 		if (!base) continue;
-		const digital = String(get('category')).split('>')[0].trim() === '디지털/가전';
-		const offRescueProp = withOffHead(base, { id, site: digital ? 'digital' : null, split });
+		const site = { '디지털/가전': 'digital', 식품: 'food' }[String(get('category')).split('>')[0].trim()] ?? null;   // 사이트 전체가 보류인 두 곳만 가른다
+		const offRescueProp = withOffHead(base, { id, site, split });
 		const num = (k) => Number(get(k)) || undefined;
 		const p = { title: get('title'), description: get('description'), summary: get('summary'), productName: get('productName'), productPrice: num('productPrice'), productStore: get('productStore'), affiliateUrl: get('affiliateUrl'), rating: num('rating'), reviewCount: num('reviewCount'), priceCheckedAt: get('priceCheckedAt'), pubDate: new Date(get('pubDate')), updatedDate: get('updatedDate') ? new Date(get('updatedDate')) : undefined, comparison: { sentence: '가격 순위 문장.' } };
-		const r = draw({ ...p, offRescue: offRescueProp });
-		if (digital || held.has(id)) {
+		const r = draw({ ...p, offRescue: offRescueProp }, site);
+		if (site || held.has(id)) {
 			kept++;
-			assert.deepEqual(r, draw({ ...p, offRescue: null }), `보류 ${id}`);
+			assert.deepEqual(r, draw({ ...p, offRescue: null }, site), `보류 ${id}`);
 			continue;
 		}
 		on++;
@@ -105,7 +105,7 @@ test('OPT-37 실제 종료 글 전체: 대상은 가격·재고가 없고, 보�
 });
 
 test('OPT-37 글 화면: 표시를 대체 링크에 실어 넘기고, 컴파일 오류 0', async () => {
-	// site 에 null 을 넘기면 digital 보류가 풀린다
+	// site 에 null 을 넘기면 digital·food 보류가 풀린다
 	assert.match(read(PAGE), /const rescue = withOffHead\(offRescue\(\{.*\}\), \{ id: post\.id, site: CURRENT_SUB\?\.slug \?\? null, split: inc01Split \}\);/);
 	assert.match(read(PAGE), / offRescue=\{rescue\} /);
 	for (const f of [LAYOUT, PAGE]) {

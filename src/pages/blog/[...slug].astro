@@ -97,7 +97,7 @@ const sections = h2s.map((h, i) => {
 // 옆 "다른 후기 제품": 관련 글 썸네일·사실값
 const relatedCards = relatedPosts.slice(0, 5).map((p) => ({ href: `/blog/${p.id}/`, name: p.data.productName || p.data.title, thumb: postThumb(p.data.heroImage, p.body, p.data.gallery), score: factsOf(p.data.productId)?.score ?? null, price: p.data.productPrice ?? null }));
 // 12/21 OPT-33: DB 판매 종료 글은 구매 버튼을 비교 가이드·판매 중 관련 글로(머리말·head·JSON-LD 는 그대로)
-// 1/2 OPT-37: 그중 digital·INCA-01 이 아닌 글은 검색 설명·JSON-LD 에서도 가격·"재고 있음"을 뺀다(src/lib/off-head.mjs)
+// 1/2 OPT-37: 그중 digital·food·INCA-01 이 아닌 글은 검색 설명·JSON-LD 에서도 가격·"재고 있음"을 뺀다(src/lib/off-head.mjs)
 const rescue = withOffHead(offRescue({ productId: pid, saleStatus: (post.data as any).saleStatus, guideLink, alts: relatedPosts.map((p) => ({ href: `/blog/${p.id}/`, productId: p.data.productId, on: !!factsOf(p.data.productId) })), off: OFF_PRODUCTS }), { id: post.id, site: CURRENT_SUB?.slug ?? null, split: inc01Split });
 // 12/21 OPT-34: 머리말 판매 종료인데 DB 판매 중(사실값 있음·OFF 아님) → 화면만 판매 중으로
 const revived = isRevived({ productId: pid, saleStatus: (post.data as any).saleStatus, hasFacts: !!factsOf(pid), off: OFF_PRODUCTS });
