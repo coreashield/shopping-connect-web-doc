@@ -9,6 +9,7 @@ import remarkDiscontinued from '../src/lib/remark-discontinued.mjs';
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const BASE = 'defa634e0';   // OPT-34 분기 시점 main
+const OPT34 = '1dffe7d14';   // OPT-34 병합 커밋(#73)
 const OFF = new Set(['111']);
 
 test('OPT-34 되살림: 머리말 discontinued + 사실값 있음 + OFF 아님 일 때만', () => {
@@ -43,9 +44,13 @@ test('OPT-34 BlogPost: 화면만 soldOut, head·JSON-LD·메타 설명은 discon
 	const before = at(BASE), now = read('src/layouts/BlogPost.astro').split(/\r?\n/);
 	const head = (ls) => ls.slice(ls.findIndex((l) => l.includes('<html')), ls.findIndex((l) => l.includes('<body')));
 	assert.deepEqual(head(now), head(before));
-	for (const key of ['const discontinued =', 'availability:', 'priceValidUntil()', 'const metaDescription', 'application/ld+json']) {
+	for (const key of ['const discontinued =', 'availability:', 'priceValidUntil()', 'application/ld+json']) {
 		assert.deepEqual(now.filter((l) => l.includes(key)), before.filter((l) => l.includes(key)), key);
 	}
+	// 메타 설명 줄은 1/2 OPT-37 이 고쳤다(판매 종료 글만, tests/opt37.test.mjs) → OPT-34 가 안 바꿨다는 것은 그 병합 커밋으로 본다(opt33 과 같은 방식)
+	const meta = (ls) => ls.filter((l) => l.includes('const metaDescription'));
+	assert.equal(meta(before).length, 1);
+	assert.deepEqual(meta(at(OPT34)), meta(before));
 	const body = now.slice(now.findIndex((l) => l.includes('<body')));
 	assert.ok(!body.some((l) => /\bdiscontinued\b/.test(l)), '본문 쪽에 discontinued 남지 않음');
 	assert.ok(now.includes('const soldOut = discontinued && !revived;'));

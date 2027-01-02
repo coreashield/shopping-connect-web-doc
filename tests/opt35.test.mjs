@@ -10,6 +10,7 @@ import remarkDiscontinued from '../src/lib/remark-discontinued.mjs';
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const BASE = '116bcfef8';   // OPT-35 분기 시점 main
+const OPT35 = 'e2b320012';   // OPT-35 병합 커밋(#74)
 const LAYOUT = 'src/layouts/BlogPost.astro';
 const BAD = /삭제되어|구매할 수 없/;
 const lineOf = (src, start) => src.split(/\r?\n/).find((l) => l.startsWith(start));
@@ -18,6 +19,7 @@ const lineOf = (src, start) => src.split(/\r?\n/).find((l) => l.startsWith(start
 const src = read(LAYOUT);
 const run = new Function('answerParagraph', 'revivedAnswer', 'CURRENT_SUB', 'p',
 	`const { summary, productPrice, rating, reviewCount, priceCheckedAt, saleStatus, productStore, pubDate, updatedDate, comparison, revived } = p;
+	const offHead = false;   // 1/2 OPT-37: 판매 종료 글만 true — 여기 글은 모두 아니다(tests/opt37.test.mjs 가 본다)
 	${lineOf(src, 'const answer =')}
 	${lineOf(src, 'const screenAnswer =')}
 	return { answer, screenAnswer };`);
@@ -78,8 +80,15 @@ test('OPT-35 BlogPost: 바뀐 것은 화면 카드 한 줄뿐, <head>·answer·J
 	const now = src.split(/\r?\n/);
 	const head = (ls) => ls.slice(ls.findIndex((l) => l.includes('<html')), ls.findIndex((l) => l.includes('<body')));
 	assert.deepEqual(head(now), head(before));
-	for (const key of ['const answer =', 'summary={answer}', 'const discontinued =', 'const metaDescription', 'const productLd', 'application/ld+json']) {
+	for (const key of ['summary={answer}', 'const discontinued =', 'const productLd', 'application/ld+json']) {
 		assert.deepEqual(now.filter((l) => l.includes(key)), before.filter((l) => l.includes(key)), key);
+	}
+	// 이 두 줄은 1/2 OPT-37 이 고쳤다(판매 종료 글만, tests/opt37.test.mjs) → OPT-35 가 안 바꿨다는 것은 그 병합 커밋으로 본다(opt33 과 같은 방식)
+	const then = execFileSync('git', ['show', `${OPT35}:${LAYOUT}`], { encoding: 'utf8' }).split(/\r?\n/);
+	for (const key of ['const answer =', 'const metaDescription']) {
+		const was = before.filter((l) => l.includes(key));
+		assert.equal(was.length, 1, key);
+		assert.deepEqual(then.filter((l) => l.includes(key)), was, key);
 	}
 	const body = now.slice(now.findIndex((l) => l.includes('<body'))).join('\n');
 	assert.doesNotMatch(body, /\{answer\b/, '화면은 screenAnswer 만 쓴다');

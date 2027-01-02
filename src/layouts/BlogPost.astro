@@ -8,7 +8,7 @@ import FormattedDate from '../components/FormattedDate.astro';
 import Header from '../components/Header.astro';
 import { categorySlug, topCategory } from '../lib/categories';
 import { AUTHOR_DISPLAY_NAME, SITE_TITLE } from '../consts';
-import { answerParagraph, revivedAnswer } from '../lib/summary';
+import { answerParagraph, offAnswer, revivedAnswer } from '../lib/summary';
 import { CURRENT_SUB } from '../lib/site';
 import { priceValidUntil } from '../lib/offer-valid.mjs';
 import type { Comparison } from '../lib/compare';
@@ -38,7 +38,7 @@ type Props = CollectionEntry<'blog'>['data'] & {
 	facts?: Facts | null;   // 10/21 review101 형식 카드용 상품 사실값(src/data/product_facts.json)
 	sections?: { slug: string; title: string; preview: string }[];
 	relatedCards?: { href: string; name: string; thumb?: string; score: number | null; price: number | null }[];
-	offRescue?: { href: string; label: string; notice: string | null } | null;   // 12/21 OPT-33: DB 판매 종료 글의 구매 버튼 대체(src/lib/off-rescue.mjs)
+	offRescue?: { href: string; label: string; notice: string | null; offHead?: boolean } | null;   // 12/21 OPT-33: DB 판매 종료 글의 구매 버튼 대체(src/lib/off-rescue.mjs). offHead 는 1/2 OPT-37(src/lib/off-head.mjs)
 	revived?: boolean;   // 12/21 OPT-34: 머리말은 판매 종료인데 DB 는 판매 중 → 화면만 판매 중으로(src/lib/sale-state.mjs)
 	offAlts?: { href: string; name: string; thumb?: string; score: number | null; price: number | null }[];   // 12/28 CONV-02 ①: 판매 종료 글 첫 화면 대안 카드(relatedCards 중 판매 중 3개, src/lib/blog-conv.mjs)
 };
@@ -57,7 +57,9 @@ const heroImage = gallery[0] ?? ((typeof heroImageRaw === 'string' && isLogoImag
 // GEO: 요약 문단 = 저장된 summary(정의·핵심·장점·대상) + 렌더 시점 가격·평점 문장(productPrice·rating·updatedDate 기준)
 //   + 같은 분류 가격 순위 문장(2026-09-28): 판매 페이지에 없는, 이 사이트만 가진 비교 사실
 //   11/22 OPT-06: food 사이트만 — 가격 확인일이 오래된 글은 "YYYY년 M월 기준" 머리말 대신 가격 위치 문장 먼저, 확인 날짜는 맨 뒤(src/lib/summary.ts)
-const answer = answerParagraph(summary, { productPrice, rating, reviewCount, priceCheckedAt, saleStatus, productStore, pubDate, updatedDate }, comparison?.sentence, CURRENT_SUB?.slug === 'food');
+// 1/2 OPT-37: DB 판매 종료 글은 요약 문단·Offer·검색 설명에서 지금 가격과 "재고 있음"을 말하지 않는다. 대상(digital·INCA-01 뺌)은 src/lib/off-head.mjs
+const offHead = offRescue?.offHead === true;
+const answer = offHead ? offAnswer(summary, { productPrice, priceCheckedAt, pubDate, updatedDate }) : answerParagraph(summary, { productPrice, rating, reviewCount, priceCheckedAt, saleStatus, productStore, pubDate, updatedDate }, comparison?.sentence, CURRENT_SUB?.slug === 'food');
 // 12/22 OPT-35: 화면 "한 줄 정리" 카드용. 되살림 글만 판매 중 문장, 나머지는 answer 그대로. JSON-LD(abstract)는 위 answer 를 계속 쓴다(MKT-11 보호)
 const screenAnswer = revived ? revivedAnswer(summary, productPrice) : answer;
 // FAQPage: 본문에 실제로 보이는 질문-답만. 2개 미만이면 넣지 않는다
@@ -85,7 +87,7 @@ const productLd = {
 	...(heroSrc ? { image: heroSrc } : {}),
 	// 10/5 스키마 진단: productStore 는 브랜드가 아니라 판매처(스토어명) → brand 대신 Offer.seller.
 	//   Offer 는 price 가 필수라 가격이 있을 때만 낸다. url 은 제휴 링크가 아니라 이 글 주소.
-	...(affiliateUrl && productPrice ? { offers: {
+	...(affiliateUrl && productPrice && !offHead ? { offers: {
 		'@type': 'Offer',
 		price: productPrice, priceCurrency: 'KRW',
 		// 12/18 OPT-21: 가격을 믿어도 되는 날(빌드한 날 + 30일). 판매 종료 글은 넣지 않는다(src/lib/offer-valid.mjs)
@@ -152,7 +154,7 @@ const stickyLine = conv02 ? stickyTrust({ rating: shownRating, reviews: shownRev
 // 같은 분류에서 가격이 아래쪽 절반일 때만 순위를 강조한다(위쪽이면 비교표에서만 보여준다)
 const cheapRank = comparison && comparison.rank <= Math.ceil(comparison.groupSize / 2) ? comparison : null;
 // 검색 스니펫: 설명 앞에 가격·기준일을 둔다(상품명 검색어에서 클릭 근거). 판매 종료 글은 그대로
-const metaDescription = productPrice && !discontinued
+const metaDescription = productPrice && !discontinued && !offHead
 	? `${fmtWon(productPrice)}${priceDateLabel ? `(${priceDateLabel} 기준)` : ''}${shownRating ? ` · 평점 ${shownRating.toFixed(1)}` : ''}. ${description}`
 	: description;
 const imageUrl = rawImg ? new URL(rawImg, Astro.site).href : undefined;

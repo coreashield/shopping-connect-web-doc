@@ -108,3 +108,12 @@ export function revivedAnswer(summary: string | undefined, productPrice: number 
 		: '현재 판매 중인 상품이며, 가격은 판매처 표시가 기준이다.';
 	return [cleanSummary(summary), sale].filter(Boolean).join(' ');
 }
+
+/** 1/2 OPT-37 1부(PM B 결재 12/28): DB 판매 종료 글의 요약 문단(화면 "한 줄 정리"·JSON-LD abstract). 대상은 src/lib/off-head.mjs.
+ *  가격은 지난 값임을 밝히고 날짜를 붙인다. 평점·같은 분류 가격 순위는 뺀다(살 수 없는 상품의 비교는 의미가 없다).
+ *  가격 확인일이 없는 글은 수정일·발행일이 기준이라 "확인한"이라고 쓰지 않는다(위 stalePriceSentence 와 같은 규칙). */
+export function offAnswer(summary: string | undefined, f: PriceFacts): string {
+	const word = f.priceCheckedAt ? '마지막으로 확인한' : '이 글에 적힌';
+	const was = f.productPrice && f.productPrice > 0 ? ` ${word} 판매가는 ${f.productPrice.toLocaleString('ko-KR')}원이다(${basisDay(f).text} 기준).` : '';
+	return [cleanSummary(summary), `지금은 판매가 종료된 상품이다.${was}`].filter(Boolean).join(' ');
+}
