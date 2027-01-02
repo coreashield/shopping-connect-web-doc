@@ -16,7 +16,9 @@ import { transform } from '@astrojs/compiler';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
-const SRC = read('src/layouts/GuidePost.astro');
+// 12/30 HTL-00 이 여행 글에만 더한 세 조각. 이것만 빼면 예전과 같아야 한다(그래서 아래 고정값은 그대로다)
+const HOTELS = ["import TravelHotels from '../components/TravelHotels.astro';\n", '{isTravel && <TravelHotels slug={slug} part="notice" />}', '{isTravel && <TravelHotels slug={slug} />}'];
+const SRC = HOTELS.reduce((s, x) => { assert.equal(s.split(x).length, 2, x); return s.replace(x, ''); }, read('src/layouts/GuidePost.astro'));
 const OLD = '.guide { max-width: 860px; margin: 0 auto; }';
 const NEW = '.guide { max-width: min(860px, calc(100% - 2em)); margin: 0 auto; }';
 // 고정값: CONV-06 직전 main(d1cf90490, CONV-01 병합 뒤)의 GuidePost.astro (CRLF→LF)
