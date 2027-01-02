@@ -22,6 +22,8 @@ import { isCompareTop } from '../../lib/compare-top';
 import { inRelatedTest, relatedForTest } from '../../lib/related-test';
 import { descriptionFor } from '../../lib/desc-table.mjs';
 import inc01Split from '../../data/inc01_compare_top.json';
+import { hidesBuy, withoutBuyLinks } from '../../lib/mixed-products.mjs';
+import mixed from '../../data/mixed_products.json';
 
 export async function getStaticPaths() {
 	const posts = await getPosts();
@@ -33,7 +35,9 @@ export async function getStaticPaths() {
 type Props = CollectionEntry<'blog'>;
 
 const post = Astro.props;
-const { Content, headings } = await render(post);
+// 1/1 CON-23(PM B 결재): 뒤섞인 상품 글은 본문 구매 링크를 뺀 본문을 그리고, 구매 주소를 넘기지 않아 버튼·판매중 표시·Offer 도 함께 빠진다(글 파일은 그대로)
+const hideBuy = hidesBuy({ productId: pidOf(post), saleStatus: (post.data as any).saleStatus }, mixed.ids);
+const { Content, headings } = await render(hideBuy ? withoutBuyLinks(post) : post);
 
 // 관련 글 (토픽 클러스터 — 2026 SEO: 같은 2단계 분류(진짜 같은 주제) 우선 → 같은 대분류 → 나머지).
 //   같은 주제 글끼리 촘촘히 링크해야 구글이 클러스터로 인식하고 색인·랭킹이 붙는다.
@@ -114,6 +118,6 @@ const offAlts = offAltCards(relatedPosts.slice(0, 5).map((p, i) => ({
 const description = descriptionFor(post.data.description, { id: post.id, site: CURRENT_SUB?.slug ?? null, split: inc01Split });
 ---
 
-<BlogPost {...post.data} description={description} facts={factsFor(factsOf(pid), post.data.productPrice, CURRENT_SUB?.slug)} sections={sections} relatedCards={relatedCards} offAlts={offAlts} offRescue={rescue} revived={revived} bodyImage={firstBodyImage(post.body)} guideLink={guideLink} relatedPosts={relatedPosts} hub={hub} comparison={comparison} compareTop={isCompareTop(post.id)} faq={faq} googleNoindex={googleNoindex} noindex={softDead || isPruned(post.id)} ads={false} headings={headings} canonicalPath={canonicalPath}>
+<BlogPost {...post.data} description={description} affiliateUrl={hideBuy ? undefined : post.data.affiliateUrl} facts={factsFor(factsOf(pid), post.data.productPrice, CURRENT_SUB?.slug)} sections={sections} relatedCards={relatedCards} offAlts={offAlts} offRescue={rescue} revived={revived} bodyImage={firstBodyImage(post.body)} guideLink={guideLink} relatedPosts={relatedPosts} hub={hub} comparison={comparison} compareTop={isCompareTop(post.id)} faq={faq} googleNoindex={googleNoindex} noindex={softDead || isPruned(post.id)} ads={false} headings={headings} canonicalPath={canonicalPath}>
 	<Content />
 </BlogPost>
