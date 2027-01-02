@@ -162,7 +162,7 @@ const topPick: any = topProduct(pickRows, tableRows);
 											{hasUnit && <td class="num">{p.unitPrice ? `${p.unitPrice.toLocaleString('ko-KR')}원` : '-'}</td>}
 											{hasSpec && <td>{p.spec || '-'}</td>}
 											<td class="num">{p.rating && !Number.isInteger(p.rating) ? `${p.rating.toFixed(1)}${p.reviewCount ? ` (${p.reviewCount.toLocaleString('ko-KR')})` : ''}` : '-'}</td>
-											<td>{p.discontinued ? <span class="soldout">판매 종료</span> : <a class="tbuy" href={buyHref(p, 'table')} rel="nofollow sponsored noopener" target="_blank">가격 보기</a>}</td>
+											<td>{p.discontinued ? <span class="soldout">{isTravel ? '판매 종료' : '판매가 끝났거나 제휴에서 빠진 상품'}</span> : <a class="tbuy" href={buyHref(p, 'table')} rel="nofollow sponsored noopener" target="_blank">가격 보기</a>}</td>
 										</tr>
 									))}
 								</tbody>
@@ -176,7 +176,7 @@ const topPick: any = topProduct(pickRows, tableRows);
 							<img src={p.image} alt={p.name} loading="lazy" decoding="async" width="300" height="300" />
 							<div class="name">{p.name}</div>
 							<div class="sub">{hidePrice ? `가격은 ${PRICE_CELL}` : won(p.price)}{p.rating ? ` · 평점 ${p.rating}` : ''}{p.reviewCount ? ` · 리뷰 ${p.reviewCount.toLocaleString()}` : ''}</div>
-							{p.discontinued ? <span class="soldout">판매 종료</span> : <a class="buy" href={buyHref(p, 'card')} rel="nofollow sponsored noopener" target="_blank">가격·옵션 보기</a>}
+							{p.discontinued ? <span class="soldout">{isTravel ? '판매 종료' : '판매가 끝났거나 제휴에서 빠진 상품'}</span> : <a class="buy" href={buyHref(p, 'card')} rel="nofollow sponsored noopener" target="_blank">가격·옵션 보기</a>}
 						</div>
 					))}
 				</section>}
@@ -192,7 +192,7 @@ const topPick: any = topProduct(pickRows, tableRows);
 						<h2>{hidePrice ? '출처' : '가격 기준과 출처'}</h2>
 						<p>{hidePrice ? '평점·리뷰 수는 네이버 쇼핑 판매처 표시를 옮긴 것이며, 이후 바뀔 수 있습니다. 가격은 날짜·인원·옵션에 따라 달라 적지 않았습니다. 판매처 페이지에서 확인하세요.' : dated ? dated.basis : `가격·평점·리뷰 수는 ${checkedLabel} 네이버 쇼핑 판매처 표시를 옮긴 것이며, 이후 바뀔 수 있습니다. 배송비·할인·옵션가는 판매처 페이지에서 확인하세요.`}</p>
 						{hasUnit && <p>{unitLabelAll}당 가격 = 판매가 ÷ 상품명에 적힌 총 수량(묶음 수 × 1개당 수량). 수량 표기가 없는 상품은 '-'로 둡니다.</p>}
-						<p>평점은 판매처 평점이며, 소수점 없이 표시된 값(5.0·4.0 등)은 기본값일 수 있어 표시하지 않습니다. 이 사이트는 상품을 직접 사용해 평가하지 않습니다.</p>
+						<p>{isTravel ? '평점은 판매처 평점입니다. 비교표와 추천 카드의 평점 칸에는 소수점 없이 표시된 값(5.0·4.0 등)을 기본값일 수 있어 적지 않았고, 결론·추천 이유·본문에 적힌 평점은 판매처 표시를 그대로 옮긴 값입니다.' : '평점은 판매처 평점이며, 소수점 없이 표시된 값(5.0·4.0 등)은 기본값일 수 있어 표시하지 않습니다.'} 이 사이트는 상품을 직접 사용해 평가하지 않습니다.</p>
 					</section>
 				)}
 				{morePosts.length > 0 && (

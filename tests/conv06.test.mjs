@@ -14,7 +14,9 @@ import { fileURLToPath } from 'node:url';
 import { transform } from '@astrojs/compiler';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
+// 12/31 CON-25 가 </head> 뒤에서 바꾼 글자 [지금, 전]: 판매 종료 2곳·평점 안내 1줄. 이것만 되돌려 읽으면 전과 같아야 한다(그래서 아래 고정값은 그대로다). 바뀐 글자는 tests/con25.test.mjs 가 검사.
+const CON25 = [["{isTravel ? '판매 종료' : '판매가 끝났거나 제휴에서 빠진 상품'}</span>", '판매 종료</span>'], [/<p>\{isTravel \? '[^']*' : '(평점은 판매처 평점이며, [^']*)'\} 이 사이트는/g, '<p>$1 이 사이트는']];
+const read = (p) => CON25.reduce((s, [now, old]) => s.replaceAll(now, old), fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n'));
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const SRC = read('src/layouts/GuidePost.astro');
 const OLD = '.guide { max-width: 860px; margin: 0 auto; }';
