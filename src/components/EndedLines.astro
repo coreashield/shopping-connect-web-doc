@@ -1,0 +1,6 @@
+---
+// TRV-03: 여행 비교 글 본문에서 판매 종료 상품 줄에 "(판매 종료)"를 붙인다. 화면 틀(GuidePost)은 고치지 않는다.
+import { markEndedLines } from '../lib/travel-claims.mjs';
+const html = markEndedLines(await Astro.slots.render('default'), Astro.props.products);
+---
+<Fragment set:html={html} />
