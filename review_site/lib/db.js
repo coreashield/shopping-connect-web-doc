@@ -43,9 +43,20 @@ export async function getVs(context) {
   return vsMemo;
 }
 
+// 가격 확인일과 그날 확인되지 않은 상품 번호 (scripts/price_check.mjs 가 만드는 정적 파일, REV-15a). 없거나 깨졌으면 날짜 없이 나온다.
+let checkMemo = null;
+export async function getPriceCheck(context) {
+  if (checkMemo) return checkMemo;
+  try {
+    const { date, no } = await (await context.env.ASSETS.fetch(new URL('/_data/price_check.json', context.request.url))).json();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && Array.isArray(no)) checkMemo = { date, no: new Set(no) };
+  } catch { /* 날짜 없이 */ }
+  return checkMemo || { date: '', no: new Set() };
+}
+
 // GET HTML 응답을 엣지 캐시에 하루 둔다 (데이터는 하루 1회 재생성). ?nocache=1 은 우회.
 // 화면 코드를 바꾸면 CACHE_VER 를 올린다 — 엣지 캐시는 배포로 비워지지 않는다(키가 바뀌어야 새로 그림).
-const CACHE_VER = '2026110801';
+const CACHE_VER = '2026123001';
 
 export async function cached(context, render) {
   const url = new URL(context.request.url);

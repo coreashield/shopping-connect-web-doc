@@ -132,7 +132,8 @@ export function scoreRing(score, size = 'lg') {
 }
 
 // 상품 카드 (review101 product-card). p = CARD_COLS 행. rank 가 있으면 썸네일에 "N위"
-export function card(p, pos = 'list', rank = null) {
+//   buy 가 있으면(분류 화면, REV-15a) 구매 버튼과 가격 확인 문구 note 를 싣는다. 없으면 출력은 예전과 같다.
+export function card(p, pos = 'list', rank = null, { buy = '', note = '' } = {}) {
   const href = `/p/${esc(p.product_id || p.id)}/`;
   const reviews = p.review_count ?? p.reviews ?? 0;
   const rating = p.rating ? Number(p.rating) : null;
@@ -143,14 +144,15 @@ export function card(p, pos = 'list', rank = null) {
       <div class="badges"><span class="badge badge-primary">구매 점수 ${p.score}점</span>${p.label ? `<span class="badge badge-outline">${esc(p.label)}</span>` : ''}</div>
       <h3><a href="${href}">${esc(p.name)}</a></h3>
       <div class="pc-meta">${rating ? `<span><i class="star">★</i> ${rating.toFixed(1)}</span>` : ''}<span>리뷰 ${fmtN(reviews)}개</span><span>리뷰 신뢰도 ${trustOf(reviews)}</span></div>
-      <div class="pc-price"><strong>${won(p.price)}</strong>${p.discount ? `<span class="off">${p.discount}% 할인</span>` : ''}</div>
+      <div class="pc-price"><strong>${won(p.price)}</strong>${p.discount ? `<span class="off">${p.discount}% 할인</span>` : ''}</div>${note ? `
+      <div class="pc-meta">${esc(note)}</div>` : ''}
     </div>
   </div>
   ${p.pro || p.con ? `<div class="verdict2">
     ${p.pro ? `<div class="vi vi-pro"><span class="vi-ic" aria-hidden="true">✓</span><div><strong>많이 만족한 점</strong><p>${esc(String(p.pro).split(' — ')[1] || p.pro)}</p></div></div>` : ''}
     ${p.con ? `<div class="vi vi-con"><span class="vi-ic" aria-hidden="true">!</span><div><strong>구매 전 확인할 점</strong><p>${esc(p.con)}</p></div></div>` : ''}
   </div>` : ''}
-  <div class="pc-foot"><a class="btn btn-primary btn-sm" href="${href}">후기 요약 보기</a></div>
+  ${buy ? `<div class="pc-foot" style="display:flex;gap:8px"><a class="btn btn-primary" style="flex:1" href="/go/${esc(p.product_id || p.id)}/?pos=${buy}" rel="nofollow sponsored noopener" target="_blank" aria-label="${esc(p.name)} 가격 확인하기">가격 확인하기</a><a class="btn btn-light" style="flex:1" href="${href}">후기 요약 보기</a></div>` : `<div class="pc-foot"><a class="btn btn-primary btn-sm" href="${href}">후기 요약 보기</a></div>`}
 </article>`;
 }
 
